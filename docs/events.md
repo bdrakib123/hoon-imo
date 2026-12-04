@@ -13,8 +13,12 @@ A verified transport must map only documented or explicitly authorized source fi
 - `contentType`: `text`, `image`, `video`, `audio`, `file`, or `unknown` (defaults to `unknown`)
 - `text`: optional string
 - `timestamp`: optional string or finite number
+- `replyTo`: optional parent message identifier string
+- `attachments`: optional array of attachment metadata objects
 
-`normalizeMessage(payload)` validates, copies, and freezes this shape. Unrecognized transport fields are intentionally not copied. It does not guess aliases or derive values from undocumented protocol data.
+Each attachment has a `type` (`image`, `video`, `audio`, or `file`) and at least one of `id` or `url`. Optional fields are `name`, `mimeType`, and non-negative `size`. These are metadata references only; the package does not download, upload, or resolve media.
+
+`normalizeMessage(payload)` validates, copies, and freezes this shape, including each attachment. Unrecognized transport fields are intentionally not copied. It does not guess aliases or derive values from undocumented protocol data.
 
 ## Events
 
@@ -34,7 +38,7 @@ A future transport receives `emit(eventName, payload)` from `HoonIMO.connect()`.
 
 ## Adapter guidance
 
-Keep protocol-specific details in the transport layer. TESSA handlers should consume only the canonical message shape. Add sanitized fixtures for direct messages, group messages, media, duplicate delivery, and malformed payloads when a supported integration exists.
+Keep protocol-specific details in the transport layer. TESSA handlers should consume only the canonical message shape. Use sanitized fixtures for direct messages, group messages, media metadata, duplicate delivery, and malformed payloads.
 
 Never include OTPs, passwords, access tokens, device secrets, or live session exports in fixtures, logs, or commits.
 
