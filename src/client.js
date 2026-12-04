@@ -1,0 +1,65 @@
+'use strict';
+
+const { EventEmitter } = require('node:events');
+const { exportSession, importSession } = require('./session');
+
+class HoonIMO extends EventEmitter {
+  constructor(options = {}) {
+    super();
+    this.options = options;
+    this.transport = options.transport || null;
+    this.state = 'idle';
+    this.session = options.session ? importSession(options.session) : {};
+  }
+
+  get ready() {
+    return this.state === 'ready';
+  }
+
+  async connect() {
+    if (!this.transport || typeof this.transport.connect !== 'function') {
+      throw new Error('IMO transport is not implemented yet; no login protocol is bundled.');
+    }
+    if (this.state === 'connecting' || this.ready) return;
+    this.state = 'connecting';
+    this.emit('state', this.state);
+    try {
+      await this.transport.connect({
+        session: this.session,
+        emit: (event, payload) => this.emit(event, payload)
+      });
+      this.state = 'ready';
+      this.emit('state', this.state);
+      this.emit('ready');
+    } catch (error) {
+      this.state = 'idle';
+      this.emit('state', this.state);
+      this.emit('error', error);
+      throw error;
+    }
+  }
+
+  async sendMessage(to, text, options = {}) {
+    if (!this.ready) throw new Error('Client is not connected');
+    if (typeof to !== 'string' || !to.trim()) throw new TypeError('Recipient is required');
+    if (typeof text !== 'string' || !text.trim()) throw new TypeError('Message text is required');
+    if (typeof this.transport.sendMessage !== 'function') {
+      throw new Error('The configured transport does not support sending messages');
+    }
+    return this.transport.sendMessage(to, text, options);
+  }
+
+  getSession() {
+    return exportSession(this.session);
+  }
+
+  async disconnect() {
+    if (this.transport && typeof this.transport.disconnect === 'function') {
+      await this.transport.disconnect();
+    }
+    this.state = 'idle';
+    this.emit('state', this.state);
+  }
+}
+
+module.exports = { HoonIMO };
