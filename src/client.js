@@ -278,6 +278,7 @@ class HoonIMO extends EventEmitter {
         try { matched = filter ? filter(message) : true; }
         catch (error) { cleanup(); reject(error); return; }
         if (matched && typeof matched.then === 'function') {
+          Promise.resolve(matched).catch(() => {});
           cleanup();
           reject(new TypeError('waitForMessage filter must be synchronous'));
           return;
