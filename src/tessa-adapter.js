@@ -63,15 +63,26 @@ function makeTessaAdapter(client, options = {}) {
       if (activeStop) throw new Error('TESSA adapter listener is already active');
 
       const unsubscribe = client.onMessage(message => {
-        const event = toTessaEvent(message, ownUserId);
-        emitter.emit('event', event);
-        callback(null, event);
+        try {
+          const event = toTessaEvent(message, ownUserId);
+          emitter.emit('event', event);
+          callback(null, event);
+        } catch (error) {
+          callback(error);
+        }
       });
+      const onClientError = error => {
+        if (emitter.listenerCount('error') > 0) emitter.emit('error', error);
+        callback(error instanceof Error ? error : new Error(String(error)));
+      };
+      const listensForErrors = typeof client.on === 'function' && typeof client.off === 'function';
+      if (listensForErrors) client.on('error', onClientError);
       let stopped = false;
       const stop = () => {
         if (stopped) return;
         stopped = true;
         unsubscribe();
+        if (listensForErrors) client.off('error', onClientError);
         if (activeStop === stop) activeStop = null;
       };
       activeStop = stop;
