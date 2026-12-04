@@ -4,6 +4,34 @@ const { EventEmitter } = require('node:events');
 const { exportSession, importSession } = require('./session');
 const { normalizeMessage } = require('./message');
 
+function normalizeReconnectOptions(value) {
+  if (!value) return null;
+  const options = value === true ? {} : value;
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('reconnect must be true or an options object');
+  }
+
+  const normalized = {
+    maxAttempts: options.maxAttempts ?? 5,
+    baseDelayMs: options.baseDelayMs ?? 1000,
+    maxDelayMs: options.maxDelayMs ?? 30000,
+    jitter: options.jitter ?? 0.2
+  };
+  if (!Number.isInteger(normalized.maxAttempts) || normalized.maxAttempts < 1) {
+    throw new RangeError('reconnect.maxAttempts must be a positive integer');
+  }
+  if (!Number.isFinite(normalized.baseDelayMs) || normalized.baseDelayMs < 0) {
+    throw new RangeError('reconnect.baseDelayMs must be a non-negative number');
+  }
+  if (!Number.isFinite(normalized.maxDelayMs) || normalized.maxDelayMs < normalized.baseDelayMs) {
+    throw new RangeError('reconnect.maxDelayMs must be at least baseDelayMs');
+  }
+  if (!Number.isFinite(normalized.jitter) || normalized.jitter < 0 || normalized.jitter > 1) {
+    throw new RangeError('reconnect.jitter must be between 0 and 1');
+  }
+  return normalized;
+}
+
 class HoonIMO extends EventEmitter {
   constructor(options = {}) {
     super();
@@ -16,6 +44,10 @@ class HoonIMO extends EventEmitter {
     )) {
       throw new TypeError('sessionStore must implement load() and save(session)');
     }
+    this.reconnectOptions = normalizeReconnectOptions(options.reconnect);
+    this.reconnectTimer = null;
+    this.reconnectAttempts = 0;
+    this.manualDisconnect = false;
     this.session = options.session ? importSession(options.session) : {};
     this.hasInitialSession = Boolean(options.session);
     this.connectPromise = null;
@@ -49,7 +81,58 @@ class HoonIMO extends EventEmitter {
     }
   }
 
-  async connect() {
+  _clearReconnectTimer() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  _scheduleReconnect(reason) {
+    if (!this.reconnectOptions || this.manualDisconnect || this.reconnectTimer ||
+        this.connectPromise || this.disconnectPromise ||
+        this.reconnectAttempts >= this.reconnectOptions.maxAttempts) {
+      if (this.reconnectOptions && this.reconnectAttempts >= this.reconnectOptions.maxAttempts) {
+        this.emit('reconnect_failed', reason);
+      }
+      return;
+    }
+
+    const config = this.reconnectOptions;
+    const attempt = ++this.reconnectAttempts;
+    const rawDelay = Math.min(config.maxDelayMs, config.baseDelayMs * (2 ** (attempt - 1)));
+    const spread = rawDelay * config.jitter;
+    const delay = Math.max(0, Math.round(rawDelay - spread + (Math.random() * spread * 2)));
+    this.state = 'reconnecting';
+    this.emit('state', this.state);
+    this.emit('reconnecting', { attempt, delay, reason });
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this._connect(true).catch(() => {});
+    }, delay);
+    if (typeof this.reconnectTimer.unref === 'function') this.reconnectTimer.unref();
+  }
+
+  _handleTransportEvent(event, payload) {
+    if (event === 'message') {
+      const message = normalizeMessage(payload);
+      this.emit('message', message);
+      this.emit(message.chatType === 'group' ? 'group_message' : 'private_message', message);
+      return;
+    }
+
+    this.emit(event, payload);
+    if ((event === 'close' || event === 'disconnect') && !this.manualDisconnect &&
+        (this.ready || this.state === 'connecting')) {
+      this.state = 'idle';
+      this.emit('state', this.state);
+      this.emit('connection_lost', payload);
+      this._scheduleReconnect(payload);
+    }
+  }
+
+  async _connect(isReconnect = false) {
     if (!this.transport || typeof this.transport.connect !== 'function') {
       throw new Error('IMO transport is not implemented yet; no login protocol is bundled.');
     }
@@ -59,7 +142,8 @@ class HoonIMO extends EventEmitter {
     if (this.ready) return;
     if (this.connectPromise) return this.connectPromise;
 
-    this.state = 'connecting';
+    this._clearReconnectTimer();
+    this.state = isReconnect ? 'reconnecting' : 'connecting';
     this.emit('state', this.state);
 
     this.connectPromise = (async () => {
@@ -69,24 +153,19 @@ class HoonIMO extends EventEmitter {
         }
         await this.transport.connect({
           session: this.session,
-          emit: (event, payload) => {
-            if (event !== 'message') {
-              this.emit(event, payload);
-              return;
-            }
-            const message = normalizeMessage(payload);
-            this.emit('message', message);
-            this.emit(message.chatType === 'group' ? 'group_message' : 'private_message', message);
-          }
+          emit: (event, payload) => this._handleTransportEvent(event, payload)
         });
         await this._saveSession();
         this.state = 'ready';
+        this.reconnectAttempts = 0;
         this.emit('state', this.state);
         this.emit('ready');
+        if (isReconnect) this.emit('reconnected');
       } catch (error) {
         this.state = 'idle';
         this.emit('state', this.state);
         if (this.listenerCount('error') > 0) this.emit('error', error);
+        if (isReconnect) this._scheduleReconnect(error);
         throw error;
       } finally {
         this.connectPromise = null;
@@ -94,6 +173,12 @@ class HoonIMO extends EventEmitter {
     })();
 
     return this.connectPromise;
+  }
+
+  async connect() {
+    this.manualDisconnect = false;
+    this._clearReconnectTimer();
+    return this._connect(false);
   }
 
   async sendMessage(to, text, options = {}) {
@@ -113,6 +198,8 @@ class HoonIMO extends EventEmitter {
   async disconnect() {
     if (this.disconnectPromise) return this.disconnectPromise;
 
+    this.manualDisconnect = true;
+    this._clearReconnectTimer();
     this.disconnectPromise = (async () => {
       if (this.connectPromise) {
         try {
@@ -127,7 +214,6 @@ class HoonIMO extends EventEmitter {
       this.emit('state', this.state);
 
       try {
-        // Persist before closing so a storage failure does not silently lose state.
         if (this.sessionStore) await this._saveSession();
         if (this.transport && typeof this.transport.disconnect === 'function') {
           await this.transport.disconnect();
