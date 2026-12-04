@@ -165,7 +165,7 @@ class HoonIMO extends EventEmitter {
         this.state = 'idle';
         this.emit('state', this.state);
         if (this.listenerCount('error') > 0) this.emit('error', error);
-        if (isReconnect) this._scheduleReconnect(error);
+        if (isReconnect) queueMicrotask(() => this._scheduleReconnect(error));
         throw error;
       } finally {
         this.connectPromise = null;
