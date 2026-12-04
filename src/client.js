@@ -52,6 +52,7 @@ class HoonIMO extends EventEmitter {
     this.hasInitialSession = Boolean(options.session);
     this.connectPromise = null;
     this.disconnectPromise = null;
+    this.connectLossReason = null;
     this.state = 'idle';
   }
 
@@ -123,7 +124,8 @@ class HoonIMO extends EventEmitter {
 
     this.emit(event, payload);
     if ((event === 'close' || event === 'disconnect') && !this.manualDisconnect &&
-        (this.ready || this.state === 'connecting')) {
+        (this.ready || this.state === 'connecting' || this.state === 'reconnecting')) {
+      if (this.connectPromise) this.connectLossReason = payload || new Error('Transport closed while connecting');
       this.state = 'idle';
       this.emit('state', this.state);
       this.emit('connection_lost', payload);
@@ -142,6 +144,7 @@ class HoonIMO extends EventEmitter {
     if (this.connectPromise) return this.connectPromise;
 
     this._clearReconnectTimer();
+    this.connectLossReason = null;
     this.state = isReconnect ? 'reconnecting' : 'connecting';
     this.emit('state', this.state);
 
@@ -154,6 +157,11 @@ class HoonIMO extends EventEmitter {
           session: this.session,
           emit: (event, payload) => this._handleTransportEvent(event, payload)
         });
+        if (this.connectLossReason) {
+          throw this.connectLossReason instanceof Error
+            ? this.connectLossReason
+            : new Error('Transport closed while connecting');
+        }
         await this._saveSession();
         this.state = 'ready';
         this.reconnectAttempts = 0;
@@ -164,7 +172,9 @@ class HoonIMO extends EventEmitter {
         this.state = 'idle';
         this.emit('state', this.state);
         if (this.listenerCount('error') > 0) this.emit('error', error);
-        if (isReconnect) queueMicrotask(() => this._scheduleReconnect(error));
+        if (isReconnect || this.connectLossReason) {
+          queueMicrotask(() => this._scheduleReconnect(error));
+        }
         throw error;
       } finally {
         this.connectPromise = null;
