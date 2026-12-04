@@ -169,6 +169,12 @@ export interface TessaAdapter {
   };
   getCurrentUserID(): string;
   readonly currentUserID: string;
+  getCapabilities(): Readonly<Record<string, boolean>>;
+  sendTypingIndicator(threadID: string): Promise<unknown>;
+  markAsRead(threadID: string, messageID: string): Promise<unknown>;
+  setMessageReaction(threadID: string, messageID: string, emoji: string): Promise<unknown>;
+  editMessage(threadID: string, messageID: string, text: string): Promise<unknown>;
+  unsendMessage(threadID: string, messageID: string): Promise<unknown>;
   listenMqtt(callback: (error: Error | null, event?: TessaEvent) => void): { stop(): void };
   sendMessage(form: string | Record<string, unknown>, threadID: string, callback?: (error: Error | null, result?: unknown) => void): Promise<unknown>;
   disconnectListener(): void;
