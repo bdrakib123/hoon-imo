@@ -64,7 +64,9 @@ class HoonIMO extends EventEmitter {
 
     this.connectPromise = (async () => {
       try {
-        await this._loadSession();
+        if (this.sessionStore && !this.hasInitialSession) {
+          await this._loadSession();
+        }
         await this.transport.connect({
           session: this.session,
           emit: (event, payload) => {
@@ -126,7 +128,7 @@ class HoonIMO extends EventEmitter {
 
       try {
         // Persist before closing so a storage failure does not silently lose state.
-        await this._saveSession();
+        if (this.sessionStore) await this._saveSession();
         if (this.transport && typeof this.transport.disconnect === 'function') {
           await this.transport.disconnect();
         }
