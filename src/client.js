@@ -3,6 +3,7 @@
 const { EventEmitter } = require('node:events');
 const { exportSession, importSession } = require('./session');
 const { normalizeMessage } = require('./message');
+const { MessageCollector } = require('./collector');
 
 function normalizeReconnectOptions(value) {
   if (value === undefined || value === null || value === false) return null;
@@ -193,6 +194,67 @@ class HoonIMO extends EventEmitter {
     this.manualDisconnect = false;
     this._clearReconnectTimer();
     return this._connect(false);
+  }
+
+  createMessageCollector(options = {}) {
+    return new MessageCollector(this, options);
+  }
+
+  waitForMessage(options = {}) {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      return Promise.reject(new TypeError('waitForMessage options must be an object'));
+    }
+    const { filter, timeout = 0, signal } = options;
+    if (filter !== undefined && typeof filter !== 'function') {
+      return Promise.reject(new TypeError('waitForMessage filter must be a function'));
+    }
+    if (!Number.isFinite(timeout) || timeout < 0) {
+      return Promise.reject(new RangeError('waitForMessage timeout must be a non-negative number'));
+    }
+    if (signal !== undefined && (!signal || typeof signal.addEventListener !== 'function')) {
+      return Promise.reject(new TypeError('waitForMessage signal must be an AbortSignal'));
+    }
+    if (signal?.aborted) {
+      const error = new Error('Waiting for a message was aborted');
+      error.name = 'AbortError';
+      return Promise.reject(error);
+    }
+
+    return new Promise((resolve, reject) => {
+      let timer = null;
+      let unsubscribe = () => {};
+      const cleanup = () => {
+        unsubscribe();
+        if (timer) clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const onAbort = () => {
+        cleanup();
+        const error = new Error('Waiting for a message was aborted');
+        error.name = 'AbortError';
+        reject(error);
+      };
+      unsubscribe = this.onMessage(message => {
+        let matched;
+        try { matched = filter ? filter(message) : true; }
+        catch (error) { cleanup(); reject(error); return; }
+        if (matched && typeof matched.then === 'function') {
+          cleanup();
+          reject(new TypeError('waitForMessage filter must be synchronous'));
+          return;
+        }
+        if (matched) { cleanup(); resolve(message); }
+      });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      if (timeout > 0) {
+        timer = setTimeout(() => {
+          cleanup();
+          const error = new Error('Timed out waiting for a message');
+          error.code = 'ERR_MESSAGE_TIMEOUT';
+          reject(error);
+        }, timeout);
+      }
+    });
   }
 
   async sendMessage(to, text, options = {}) {
