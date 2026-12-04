@@ -105,7 +105,6 @@ export class HoonIMOContext {
   sendMessage(text: string, options?: SendMessageOptions): Promise<unknown>;
   onMessage(handler: (message: IMOMessage) => void): () => void;
   waitForMessage(options?: WaitForMessageOptions): Promise<IMOMessage>;
-  forChat(chatId: string): HoonIMOContext;
   createMessageCollector(options?: MessageCollectorOptions): MessageCollector;
 }
 
@@ -117,6 +116,7 @@ export class HoonIMO {
   once(event: string, listener: (...args: any[]) => void): this;
   off(event: string, listener: (...args: any[]) => void): this;
   onMessage(handler: (message: IMOMessage) => void): () => void;
+  forChat(chatId: string): HoonIMOContext;
   createMessageCollector(options?: MessageCollectorOptions): MessageCollector;
   waitForMessage(options?: WaitForMessageOptions): Promise<IMOMessage>;
   connect(): Promise<void>;
