@@ -54,6 +54,8 @@ test('allows attachment-only outgoing messages for capable transports', async ()
   assert.deepEqual(sent, [{ to: 'chat-1', body: '', options: { attachments } }]);
   await assert.rejects(client.sendMessage('chat-1', ' ', {}), /text or at least one attachment/);
   await assert.rejects(client.sendMessage('chat-1', '', { attachments: 'bad' }), /attachments must be an array/);
+  await assert.rejects(client.sendMessage('chat-1', 'hello', null), /options must be an object/);
+  await assert.rejects(client.sendMessage('chat-1', 'hello', []), /options must be an object/);
 });
 
 test('shares one in-flight connection across concurrent connect calls', async () => {
