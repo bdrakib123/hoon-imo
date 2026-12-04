@@ -3,32 +3,127 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const { makeTessaAdapter, toTessaEvent } = require('../src/tessa-adapter');
+
 function makeClient() {
   const emitter = new EventEmitter();
-  return { emitter, onMessage(fn) { emitter.on('message', fn); return () => emitter.off('message', fn); },
-    async sendMessage(to, text, options) { return { id: 'out-1', to, text, options }; } };
+  const sent = [];
+  return {
+    emitter,
+    sent,
+    onMessage(fn) {
+      emitter.on('message', fn);
+      return () => emitter.off('message', fn);
+    },
+    async sendMessage(to, text, options) {
+      sent.push({ to, text, options });
+      return { id: 'out-1', to, text, options };
+    }
+  };
 }
-const message = { id: 'in-1', chatId: 'group-1', chatType: 'group', senderId: 'user-2', contentType: 'text', text: 'hello', timestamp: 1764800000000 };
-test('maps canonical message to TESSA event', () => {
+
+const message = {
+  id: 'in-1', chatId: 'group-1', chatType: 'group', senderId: 'user-2',
+  contentType: 'text', text: 'hello', timestamp: 1764800000000,
+  replyTo: 'parent-1',
+  attachments: [{ type: 'image', id: 'asset-1', url: 'https://cdn.example/photo.jpg', name: 'photo.jpg' }]
+};
+
+test('maps group message, reply reference and media metadata to TESSA event', () => {
   const event = toTessaEvent(message, 'bot-1');
-  assert.equal(event.threadID, 'group-1'); assert.equal(event.senderID, 'user-2');
-  assert.equal(event.userID, 'bot-1'); assert.equal(event.body, 'hello');
-  assert.equal(event.messageID, 'in-1'); assert.equal(event.isGroup, true);
+  assert.equal(event.threadID, 'group-1');
+  assert.equal(event.senderID, 'user-2');
+  assert.equal(event.userID, 'bot-1');
+  assert.equal(event.body, 'hello');
+  assert.equal(event.messageID, 'in-1');
+  assert.equal(event.isGroup, true);
+  assert.equal(event.replyTo, 'parent-1');
+  assert.deepEqual(event.attachments[0], {
+    type: 'image', ID: 'asset-1', url: 'https://cdn.example/photo.jpg', filename: 'photo.jpg', name: 'photo.jpg'
+  });
 });
-test('listenMqtt forwards messages and stop unsubscribes', () => {
-  const client = makeClient(); const api = makeTessaAdapter(client, { userId: 'bot-1' }); const seen = [];
-  const listener = api.listenMqtt((error, event) => { assert.equal(error, null); seen.push(event); });
-  client.emitter.emit('message', message); assert.equal(seen.length, 1);
-  listener.stop(); client.emitter.emit('message', message); assert.equal(seen.length, 1);
+
+test('maps private messages without marking them as groups', () => {
+  const event = toTessaEvent({ ...message, chatType: 'private', chatId: 'dm-1', attachments: undefined });
+  assert.equal(event.threadID, 'dm-1');
+  assert.equal(event.isGroup, false);
+  assert.equal(event.attachments, undefined);
 });
-test('prevents duplicate active listeners', () => {
-  const api = makeTessaAdapter(makeClient()); api.listenMqtt(() => {});
-  assert.throws(() => api.listenMqtt(() => {}), /already active/); api.disconnectListener();
+
+test('listenMqtt forwards messages and stop unsubscribes idempotently', () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client, { userId: 'bot-1' });
+  const seen = [];
+  const listener = api.listenMqtt((error, event) => {
+    assert.equal(error, null);
+    seen.push(event);
+  });
+  client.emitter.emit('message', message);
+  assert.equal(seen.length, 1);
+  listener.stop();
+  listener.stop();
+  client.emitter.emit('message', message);
+  assert.equal(seen.length, 1);
 });
-test('sends TESSA text messages through HoonIMO', async () => {
-  const api = makeTessaAdapter(makeClient()); const result = await api.sendMessage({ body: 'hello' }, 'chat-9');
-  assert.equal(result.messageID, 'out-1'); assert.equal(result.threadID, 'chat-9'); assert.equal(result.raw.text, 'hello');
+
+test('prevents duplicate active listeners and allows a fresh listener after stop', () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client);
+  const first = api.listenMqtt(() => {});
+  assert.throws(() => api.listenMqtt(() => {}), /already active/);
+  first.stop();
+  const second = api.listenMqtt(() => {});
+  second.stop();
 });
-test('rejects empty text messages', async () => {
-  const api = makeTessaAdapter(makeClient()); await assert.rejects(api.sendMessage({ body: ' ' }, 'chat-9'), /body is required/);
+
+test('disconnectListener tears down the active listener and event listeners', () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client);
+  let calls = 0;
+  api.emitter.on('event', () => { calls += 1; });
+  const listener = api.listenMqtt(() => { calls += 1; });
+  api.disconnectListener();
+  client.emitter.emit('message', message);
+  listener.stop();
+  assert.equal(calls, 0);
+  assert.equal(api.emitter.listenerCount('event'), 0);
+});
+
+test('sends TESSA text and reply reference through HoonIMO', async () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client);
+  const result = await api.sendMessage({ body: 'hello', replyTo: 'parent-9' }, 'chat-9');
+  assert.equal(result.messageID, 'out-1');
+  assert.equal(result.threadID, 'chat-9');
+  assert.equal(client.sent[0].options.replyTo, 'parent-9');
+});
+
+test('forwards attachment-only and text-plus-attachment messages', async () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client);
+  const attachment = { type: 'image', url: 'https://cdn.example/image.jpg' };
+  await api.sendMessage({ attachments: [attachment] }, 'chat-9');
+  await api.sendMessage({ body: 'caption', attachments: [attachment] }, 'chat-9');
+  assert.equal(client.sent[0].text, '');
+  assert.deepEqual(client.sent[0].options.attachments, [attachment]);
+  assert.equal(client.sent[1].text, 'caption');
+});
+
+test('rejects empty messages, invalid attachments and missing thread IDs', async () => {
+  const api = makeTessaAdapter(makeClient());
+  await assert.rejects(api.sendMessage({ body: ' ' }, 'chat-9'), /needs text or at least one attachment/);
+  await assert.rejects(api.sendMessage({ body: 'hello', attachments: 'bad' }, 'chat-9'), /attachments must be an array/);
+  await assert.rejects(api.sendMessage({ body: 'hello' }, ''), /threadID/);
+});
+
+test('invokes the callback once on transport errors', async () => {
+  const failure = new Error('send failed');
+  const client = makeClient();
+  client.sendMessage = async () => { throw failure; };
+  const api = makeTessaAdapter(client);
+  let calls = 0;
+  await assert.rejects(api.sendMessage({ body: 'hello' }, 'chat-9', error => {
+    calls += 1;
+    assert.equal(error, failure);
+  }), error => error === failure);
+  assert.equal(calls, 1);
 });
