@@ -2,12 +2,44 @@
 
 const CONTENT_TYPES = new Set(['text', 'image', 'video', 'audio', 'file', 'unknown']);
 const CHAT_TYPES = new Set(['private', 'group']);
+const ATTACHMENT_TYPES = new Set(['image', 'video', 'audio', 'file']);
 
 function requiredString(value, field) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new TypeError(`Message ${field} must be a non-empty string`);
   }
   return value.trim();
+}
+
+function normalizeAttachments(value) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) throw new TypeError('Message attachments must be an array');
+
+  return Object.freeze(value.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new TypeError(`Message attachment ${index} must be an object`);
+    }
+    const type = requiredString(item.type, `attachments[${index}].type`).toLowerCase();
+    if (!ATTACHMENT_TYPES.has(type)) {
+      throw new TypeError(`Message attachment ${index} has an unsupported type`);
+    }
+
+    const attachment = { type };
+    if (item.id !== undefined) attachment.id = requiredString(item.id, `attachments[${index}].id`);
+    if (item.url !== undefined) attachment.url = requiredString(item.url, `attachments[${index}].url`);
+    if (!attachment.id && !attachment.url) {
+      throw new TypeError(`Message attachment ${index} must include id or url`);
+    }
+    if (item.name !== undefined) attachment.name = requiredString(item.name, `attachments[${index}].name`);
+    if (item.mimeType !== undefined) attachment.mimeType = requiredString(item.mimeType, `attachments[${index}].mimeType`);
+    if (item.size !== undefined) {
+      if (!Number.isFinite(item.size) || item.size < 0) {
+        throw new TypeError(`Message attachment ${index} size must be a non-negative number`);
+      }
+      attachment.size = item.size;
+    }
+    return Object.freeze(attachment);
+  }));
 }
 
 /**
@@ -50,6 +82,9 @@ function normalizeMessage(payload) {
 
   if (payload.text !== undefined) message.text = payload.text;
   if (payload.timestamp !== undefined) message.timestamp = payload.timestamp;
+  if (payload.replyTo !== undefined) message.replyTo = requiredString(payload.replyTo, 'replyTo');
+  const attachments = normalizeAttachments(payload.attachments);
+  if (attachments !== undefined) message.attachments = attachments;
   return Object.freeze(message);
 }
 
