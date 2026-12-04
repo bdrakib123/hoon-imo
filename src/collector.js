@@ -52,6 +52,7 @@ class MessageCollector extends EventEmitter {
 
     this.collected.push(message);
     this.emit('collect', message);
+    if (this.ended) return;
     if (this.idle > 0) {
       clearTimeout(this._idleTimer);
       this._idleTimer = setTimeout(() => this.stop('idle'), this.idle);
