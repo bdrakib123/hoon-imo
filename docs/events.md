@@ -1,45 +1,43 @@
 # Incoming message event contract
 
-This document describes the public event boundary only. It does not describe or
-claim knowledge of IMO's private network protocol.
+This describes the public, transport-neutral event boundary. It does not claim knowledge of IMO's private network protocol.
 
-## Subscribe
+## Canonical message shape
 
-Use `client.onMessage(handler)` to listen for incoming messages. It returns an
-unsubscribe function. The standard EventEmitter API also works:
+A verified transport must map only documented or explicitly authorized source fields into this shape:
+
+- `id`: stable message identifier string
+- `chatId`: conversation identifier string
+- `chatType`: `private` or `group`
+- `senderId`: sender identifier string
+- `contentType`: `text`, `image`, `video`, `audio`, `file`, or `unknown` (defaults to `unknown`)
+- `text`: optional string
+- `timestamp`: optional string or finite number
+
+`normalizeMessage(payload)` validates, copies, and freezes this shape. Unrecognized transport fields are intentionally not copied. It does not guess aliases or derive values from undocumented protocol data.
+
+## Events
+
+`client.onMessage(handler)` subscribes to every normalized incoming message and returns an unsubscribe function. The EventEmitter equivalents are also available:
 
 ```js
 client.on('message', handler);
-client.off('message', handler);
+client.on('private_message', handler);
+client.on('group_message', handler);
 ```
+
+Every valid incoming payload emits `message` and exactly one chat-specific event (`private_message` or `group_message`).
 
 ## Transport responsibility
 
-A future transport implementation receives an `emit(eventName, payload)` callback
-from `HoonIMO.connect()`. When it has decoded a message through a documented or
-explicitly authorized integration, it may call:
-
-```js
-emit('message', messagePayload);
-```
-
-The current package forwards that payload unchanged to message listeners. The
-payload schema is deliberately not fixed until a supported IMO integration has
-been verified. Do not assume fields such as sender IDs, chat IDs, timestamps,
-message types, or group metadata are available from IMO.
+A future transport receives `emit(eventName, payload)` from `HoonIMO.connect()`. Once it has decoded a message using a documented or explicitly authorized integration, it can call `emit('message', canonicalPayload)`. Invalid payloads throw a validation error rather than emitting a partial or guessed event.
 
 ## Adapter guidance
 
-When an authorized integration becomes available, normalize its documented
-message representation in the transport layer before emitting it. Keep protocol
-specific details out of TESSA command handlers. Add fixtures from sanitized,
-non-sensitive test messages and tests for direct messages, group messages,
-media messages, duplicate delivery, and malformed payloads.
+Keep protocol-specific details in the transport layer. TESSA handlers should consume only the canonical message shape. Add sanitized fixtures for direct messages, group messages, media, duplicate delivery, and malformed payloads when a supported integration exists.
 
-Never include OTPs, passwords, access tokens, device secrets, or live session
-exports in fixtures, logs, tests, or commits.
+Never include OTPs, passwords, access tokens, device secrets, or live session exports in fixtures, logs, or commits.
 
 ## Current limitation
 
-No IMO transport is included. These event APIs can be exercised with a local test
-transport, but they do not receive real IMO messages yet.
+No IMO transport is included. These events can currently be exercised only with a local test transport; they do not receive real IMO messages.
