@@ -4,22 +4,17 @@ HoonIMO is split into a platform-neutral client API and a future IMO transport.
 
 ## Layers
 
-- **Public client** (`src/client.js`): lifecycle, event emitter, input validation, and transport delegation.
+- **Public client** (`src/client.js`): lifecycle, event emitter, validation, and transport delegation.
+- **Message normalizer** (`src/message.js`): validates the canonical message shape and emits a safe copy without unknown transport fields.
 - **Session helpers** (`src/session.js`): versioned serialization. Applications are responsible for encrypting session data at rest.
-- **IMO transport (not implemented)**: future protocol-specific authentication, connection, event parsing, message send/receive, and reconnect logic.
-- **TESSA adapter (separate project)**: maps HoonIMO events and methods into TESSA's existing command/event contract. Bot commands must not depend on private IMO protocol details.
+- **IMO transport (not implemented)**: future authentication, connection, event parsing, message send/receive, and reconnect logic through a documented or explicitly authorized interface.
+- **TESSA adapter (separate project)**: maps canonical HoonIMO events and methods into TESSA's existing command/event contract. Bot commands must not depend on IMO protocol details.
 
-## Transport contract (initial)
+## Transport contract
 
-A transport may implement:
+A future transport may implement `connect({ session, emit })`, `sendMessage(recipient, text, options)`, and `disconnect()`. For incoming messages it calls `emit('message', canonicalPayload)` after mapping documented source fields to the canonical shape in `docs/events.md`.
 
-- `connect({ session, emit })`
-- `sendMessage(recipient, text, options)`
-- `disconnect()`
-
-The `emit(eventName, payload)` callback forwards normalized events to the public client.
-
-This is an internal extension point, not a claim that a compatible IMO transport currently exists.
+This is an extension point only; no compatible IMO transport currently exists.
 
 ## Design requirements
 
