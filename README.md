@@ -17,6 +17,8 @@ Unofficial, experimental IMO client foundation for Node.js.
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
 - Versioned session export/import helpers
+- Small FCA-compatible TESSA bridge for incoming events and outgoing text
+- IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
 
 ## Message events
@@ -39,6 +41,14 @@ await client.connect();
 Canonical fields: `id`, `chatId`, `chatType` (`private` or `group`), `senderId`,
 `contentType` (`text`, `image`, `video`, `audio`, `file`, or `unknown`), optional
 `text`, and optional `timestamp`. See [docs/events.md](docs/events.md).
+
+## TESSA integration
+
+The package exports `makeTessaAdapter(client, { userId })` for TESSA's existing message dispatcher. It maps normalized incoming text messages to a small FCA-compatible event and sends outgoing text through the configured HoonIMO transport. See [docs/tessa-integration.md](docs/tessa-integration.md). Unsupported FCA features are not simulated.
+
+## IMO integration status
+
+No public official IMO bot API or documented third-party SDK was identified in the reviewed official materials. See [docs/imo-integration-research.md](docs/imo-integration-research.md). A real connection requires a documented permitted interface or written authorization; the TESSA bridge itself does not connect to IMO.
 
 ## Planned work
 
