@@ -40,6 +40,7 @@ class MessageCollector extends EventEmitter {
     try {
       accepted = this.filter(message);
       if (accepted && typeof accepted.then === 'function') {
+        Promise.resolve(accepted).catch(() => {});
         throw new TypeError('Collector filter must be synchronous');
       }
     } catch (error) {
