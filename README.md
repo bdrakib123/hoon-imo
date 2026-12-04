@@ -16,7 +16,8 @@ Unofficial, experimental IMO client foundation for Node.js.
 - `onMessage(handler)` subscription helper with an unsubscribe function
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
-- Versioned session export/import helpers\n- Optional async session storage adapter (`load` / `save`)
+- Versioned session export/import helpers
+- Optional async session storage adapter (`load` / `save`)
 - Optional bounded reconnect manager with exponential backoff
 - Small FCA-compatible TESSA bridge for incoming events and outgoing text
 - IMO integration research and documented capability boundaries
@@ -56,7 +57,7 @@ No public official IMO bot API or documented third-party SDK was identified in t
 1. Identify a documented or explicitly authorized IMO integration method.
 2. Implement account login and session persistence through that method.
 3. Map verified direct and group messages to the canonical event contract.
-4. Add outbound messages, media, contacts, reconnect handling, and safety limits.
+4. Add outbound messages, media, contacts, and safety limits.
 5. Publish only after end-to-end tests against an authorized IMO test account.
 
 The `verifiedTransport` interface is not shipped. Never commit OTPs, passwords,
