@@ -195,6 +195,9 @@ class HoonIMO extends EventEmitter {
   async sendMessage(to, text, options = {}) {
     if (!this.ready) throw new Error('Client is not connected');
     if (typeof to !== 'string' || !to.trim()) throw new TypeError('Recipient is required');
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new TypeError('Message options must be an object');
+    }
     const hasAttachments = options && Array.isArray(options.attachments) && options.attachments.length > 0;
     if (options && options.attachments !== undefined && !Array.isArray(options.attachments)) {
       throw new TypeError('Message attachments must be an array');
