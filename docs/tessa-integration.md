@@ -30,7 +30,7 @@ listener.stop();
 await imo.disconnect();
 ```
 
-`userId` is optional and must come from a trusted, documented account identity source. It is not inferred. The returned listener's `stop()` method or `api.disconnectListener()` removes the subscription. Disconnect HoonIMO separately. The adapter's `sendMessage()` returns a Promise and also supports the FCA-style callback: it calls the callback once with `(null, result)` on success or `(error)` on validation/transport failure; the Promise still rejects on failure.
+`userId` is optional and must come from a trusted, documented account identity source. It is not inferred. The returned listener's `stop()` method or `api.disconnectListener()` removes the message and client-error subscriptions. Client transport errors are forwarded to the FCA-style callback as `(error)` while listening. Disconnect HoonIMO separately. The adapter's `sendMessage()` returns a Promise and also supports the FCA-style callback: it calls the callback once with `(null, result)` on success or `(error)` on validation/transport failure; the Promise still rejects on failure.
 
 This bridge is only an adapter contract. It does not connect to IMO or guarantee that any transport supports media.
 
