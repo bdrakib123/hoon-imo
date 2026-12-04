@@ -60,3 +60,29 @@ No public official IMO bot API or documented third-party SDK was identified in t
 
 The `verifiedTransport` interface is not shipped. Never commit OTPs, passwords,
 device identifiers, or live session data.
+
+
+## Session storage
+
+Provide an application-owned store to persist the versioned session envelope. The store
+must implement async `load()` and `save(session)` methods. `load()` returns a value
+created by `exportSession()`, or `null` when no session exists. An explicitly supplied
+`session` option takes precedence over the store.
+
+```js
+const client = new HoonIMO({
+  transport: verifiedTransport,
+  sessionStore: {
+    async load() {
+      return await secureStore.read('imo-session'); // null when absent
+    },
+    async save(session) {
+      await secureStore.write('imo-session', session);
+    }
+  }
+});
+```
+
+The `secureStore` above is an application-provided example, not a package export.
+Use encrypted storage appropriate to your environment. HoonIMO does not write files,
+encrypt secrets, or log session contents.
