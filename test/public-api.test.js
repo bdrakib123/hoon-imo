@@ -7,6 +7,7 @@ const api = require('../src');
 test('exports the documented public API from the package root', () => {
   for (const name of [
     'HoonIMO',
+    'MessageCollector',
     'makeTessaAdapter',
     'toTessaEvent',
     'normalizeMessage',
@@ -17,6 +18,7 @@ test('exports the documented public API from the package root', () => {
     assert.ok(Object.hasOwn(api, name), `missing export: ${name}`);
   }
   assert.equal(typeof api.HoonIMO, 'function');
+  assert.equal(typeof api.MessageCollector, 'function');
   assert.equal(typeof api.makeTessaAdapter, 'function');
   assert.equal(typeof api.normalizeMessage, 'function');
 });
