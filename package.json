@@ -5,26 +5,13 @@
   "license": "MIT",
   "type": "commonjs",
   "main": "src/index.js",
-  "exports": {
-    ".": "./src/index.js"
-  },
-  "files": [
-    "src",
-    "README.md",
-    "LICENSE"
-  ],
-  "engines": {
-    "node": ">=20"
-  },
+  "exports": { ".": "./src/index.js" },
+  "files": ["src", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test",
-    "test:check": "node --check src/index.js && node --check src/client.js && node --check src/session.js && node --check test/client.test.js && node --check test/session.test.js"
+    "test:check": "node --check src/index.js && node --check src/client.js && node --check src/message.js && node --check src/session.js && node --check test/client.test.js && node --check test/message.test.js && node --check test/session.test.js"
   },
-  "keywords": [
-    "imo",
-    "messenger",
-    "client",
-    "unofficial"
-  ],
+  "keywords": ["imo", "messenger", "client", "unofficial"],
   "author": "Rakib Hasan"
 }
