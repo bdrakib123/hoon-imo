@@ -198,3 +198,72 @@ test('does not connect when loading a stored session fails', async () => {
   assert.equal(connectCalls, 0);
   assert.equal(client.state, 'idle');
 });
+
+
+test('reconnects after an unexpected transport close', async () => {
+  let emitFromTransport;
+  let connectCalls = 0;
+  const client = new HoonIMO({
+    reconnect: { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 },
+    transport: {
+      async connect({ emit }) {
+        connectCalls += 1;
+        emitFromTransport = emit;
+      }
+    }
+  });
+  await client.connect();
+  const reconnected = new Promise(resolve => client.once('reconnected', resolve));
+  emitFromTransport('close', new Error('network lost'));
+  await reconnected;
+  assert.equal(connectCalls, 2);
+  assert.equal(client.ready, true);
+  await client.disconnect();
+});
+
+test('stops reconnecting after the configured attempt limit', async () => {
+  let emitFromTransport;
+  let connectCalls = 0;
+  const client = new HoonIMO({
+    reconnect: { maxAttempts: 2, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 },
+    transport: {
+      async connect({ emit }) {
+        connectCalls += 1;
+        emitFromTransport = emit;
+        if (connectCalls > 1) throw new Error('still offline');
+      }
+    }
+  });
+  await client.connect();
+  const failed = new Promise(resolve => client.once('reconnect_failed', resolve));
+  emitFromTransport('close', new Error('network lost'));
+  await failed;
+  assert.equal(connectCalls, 3);
+  assert.equal(client.ready, false);
+  assert.equal(client.state, 'idle');
+});
+
+test('manual disconnect cancels a pending reconnect', async () => {
+  let emitFromTransport;
+  let connectCalls = 0;
+  let disconnectCalls = 0;
+  const client = new HoonIMO({
+    reconnect: { maxAttempts: 2, baseDelayMs: 30, maxDelayMs: 30, jitter: 0 },
+    transport: {
+      async connect({ emit }) { connectCalls += 1; emitFromTransport = emit; },
+      async disconnect() { disconnectCalls += 1; }
+    }
+  });
+  await client.connect();
+  emitFromTransport('close', new Error('network lost'));
+  await client.disconnect();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(connectCalls, 1);
+  assert.equal(disconnectCalls, 1);
+  assert.equal(client.state, 'idle');
+});
+
+test('validates reconnect configuration', () => {
+  assert.throws(() => new HoonIMO({ reconnect: { maxAttempts: 0 } }), /maxAttempts/);
+  assert.throws(() => new HoonIMO({ reconnect: { jitter: 2 } }), /jitter/);
+});
