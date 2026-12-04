@@ -1,0 +1,19 @@
+{
+  "name": "@cexi/hoonimo",
+  "version": "0.1.0",
+  "description": "Unofficial experimental IMO client for Node.js",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": ["src", "README.md", "LICENSE"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "test:check": "node --check src/index.js && node --check src/client.js && node --check src/session.js"
+  },
+  "keywords": ["imo", "messenger", "client", "unofficial"],
+  "author": "Rakib Hasan"
+}
