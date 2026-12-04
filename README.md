@@ -14,6 +14,8 @@ Unofficial, experimental IMO client foundation for Node.js.
 
 - EventEmitter-based client lifecycle
 - `onMessage(handler)` subscription helper with an unsubscribe function
+- Filtered `waitForMessage()` with timeout and AbortSignal support
+- `createMessageCollector()` with filters, maximum count, overall/idle timeouts, and cleanup
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
 - Optional reply references and validated attachment metadata
@@ -44,6 +46,33 @@ await client.connect();
 Canonical fields: `id`, `chatId`, `chatType` (`private` or `group`), `senderId`,
 `contentType` (`text`, `image`, `video`, `audio`, `file`, or `unknown`), optional
 `text`, `timestamp`, `replyTo`, and `attachments`. See [docs/events.md](docs/events.md).
+
+## Waiting for messages and collecting events
+
+Wait for the next message that matches a synchronous filter:
+
+```js
+const reply = await client.waitForMessage({
+  filter: message => message.chatId === chatId && message.senderId === userId,
+  timeout: 30_000
+});
+```
+
+Pass an `AbortSignal` to cancel the wait. For multiple messages, create a collector:
+
+```js
+const collector = client.createMessageCollector({
+  filter: message => message.chatId === chatId,
+  max: 10,
+  time: 60_000,
+  idle: 15_000
+});
+collector.on('collect', message => console.log(message.text));
+collector.on('end', (messages, reason) => console.log('Collector ended:', reason));
+// Stop early with collector.stop('cancelled').
+```
+
+Collector filters are synchronous. `end` receives a snapshot of collected messages and a reason (`limit`, `time`, `idle`, `stopped`, or `filter_error`). A thrown filter error is reported through `collector_error` and ends the collector.
 
 ## TESSA integration
 
