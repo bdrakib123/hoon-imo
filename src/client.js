@@ -183,7 +183,13 @@ class HoonIMO extends EventEmitter {
   async sendMessage(to, text, options = {}) {
     if (!this.ready) throw new Error('Client is not connected');
     if (typeof to !== 'string' || !to.trim()) throw new TypeError('Recipient is required');
-    if (typeof text !== 'string' || !text.trim()) throw new TypeError('Message text is required');
+    const hasAttachments = options && Array.isArray(options.attachments) && options.attachments.length > 0;
+    if (options && options.attachments !== undefined && !Array.isArray(options.attachments)) {
+      throw new TypeError('Message attachments must be an array');
+    }
+    if (typeof text !== 'string' || (!text.trim() && !hasAttachments)) {
+      throw new TypeError('Message text or at least one attachment is required');
+    }
     if (typeof this.transport.sendMessage !== 'function') {
       throw new Error('The configured transport does not support sending messages');
     }
