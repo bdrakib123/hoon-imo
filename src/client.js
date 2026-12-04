@@ -11,6 +11,7 @@ class HoonIMO extends EventEmitter {
     this.state = 'idle';
     this.session = options.session ? importSession(options.session) : {};
     this.connectPromise = null;
+    this.disconnectPromise = null;
   }
 
   get ready() {
@@ -20,6 +21,9 @@ class HoonIMO extends EventEmitter {
   async connect() {
     if (!this.transport || typeof this.transport.connect !== 'function') {
       throw new Error('IMO transport is not implemented yet; no login protocol is bundled.');
+    }
+    if (this.disconnectPromise || this.state === 'disconnecting') {
+      throw new Error('Client is disconnecting');
     }
     if (this.ready) return;
     if (this.connectPromise) return this.connectPromise;
@@ -65,18 +69,39 @@ class HoonIMO extends EventEmitter {
   }
 
   async disconnect() {
-    if (this.connectPromise) {
-      try {
-        await this.connectPromise;
-      } catch {
-        // A failed connection is already reset to idle.
+    if (this.disconnectPromise) return this.disconnectPromise;
+
+    this.disconnectPromise = (async () => {
+      if (this.connectPromise) {
+        try {
+          await this.connectPromise;
+        } catch {
+          // A failed connection is already reset to idle.
+        }
       }
+
+      const previousState = this.state;
+      this.state = 'disconnecting';
+      this.emit('state', this.state);
+
+      try {
+        if (this.transport && typeof this.transport.disconnect === 'function') {
+          await this.transport.disconnect();
+        }
+        this.state = 'idle';
+        this.emit('state', this.state);
+      } catch (error) {
+        this.state = previousState === 'ready' ? 'ready' : 'idle';
+        this.emit('state', this.state);
+        throw error;
+      }
+    })();
+
+    try {
+      await this.disconnectPromise;
+    } finally {
+      this.disconnectPromise = null;
     }
-    if (this.transport && typeof this.transport.disconnect === 'function') {
-      await this.transport.disconnect();
-    }
-    this.state = 'idle';
-    this.emit('state', this.state);
   }
 }
 
