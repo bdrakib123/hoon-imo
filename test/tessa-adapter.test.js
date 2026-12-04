@@ -127,3 +127,15 @@ test('invokes the callback once on transport errors', async () => {
   }), error => error === failure);
   assert.equal(calls, 1);
 });
+
+
+test('invokes the callback for validation errors', async () => {
+  const api = makeTessaAdapter(makeClient());
+  let calls = 0;
+  const failure = await api.sendMessage({ body: ' ' }, 'chat-9', error => {
+    calls += 1;
+    assert.match(error.message, /needs text or at least one attachment/);
+  }).catch(error => error);
+  assert.match(failure.message, /needs text or at least one attachment/);
+  assert.equal(calls, 1);
+});
