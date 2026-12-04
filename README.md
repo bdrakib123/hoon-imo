@@ -16,7 +16,7 @@ Unofficial, experimental IMO client foundation for Node.js.
 - `onMessage(handler)` subscription helper with an unsubscribe function
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
-- Versioned session export/import helpers
+- Versioned session export/import helpers\n- Optional async session storage adapter (`load` / `save`)
 - Small FCA-compatible TESSA bridge for incoming events and outgoing text
 - IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
