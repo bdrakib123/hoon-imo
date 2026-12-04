@@ -6,7 +6,8 @@
 
 - IMO Android app version reported by maintainer: `2026.11.1031`.
 - Device: Xiaomi Redmi 10C.
-- Android OS/build version: not yet confirmed.
+- Android OS version reported by maintainer: Android 13.
+- Android build/security patch level: not yet confirmed.
 - Account: a separate IMO test account owned by the maintainer, not their personal account.
 
 The exact app version reported by the maintainer was not independently matched to a public release listing during this research pass. Public third-party listings surfaced nearby but different version numbers; they must not be substituted for the installed build.
