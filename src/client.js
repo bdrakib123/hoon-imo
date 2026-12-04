@@ -18,6 +18,15 @@ class HoonIMO extends EventEmitter {
     return this.state === 'ready';
   }
 
+  onMessage(handler) {
+    if (typeof handler !== 'function') {
+      throw new TypeError('Message handler must be a function');
+    }
+
+    this.on('message', handler);
+    return () => this.off('message', handler);
+  }
+
   async connect() {
     if (!this.transport || typeof this.transport.connect !== 'function') {
       throw new Error('IMO transport is not implemented yet; no login protocol is bundled.');
