@@ -25,7 +25,7 @@ export interface IMOMessage {
 
 export interface SessionEnvelope<T extends Record<string, unknown> = Record<string, unknown>> {
   version: number;
-  createdAt?: string;
+  createdAt: string;
   data: T;
 }
 
@@ -89,6 +89,7 @@ export interface MessageCollectorOptions {
 }
 
 export class MessageCollector {
+  constructor(client: HoonIMO, options?: MessageCollectorOptions);
   readonly collected: IMOMessage[];
   readonly ended: boolean;
   on(event: 'collect', listener: (message: IMOMessage) => void): this;
@@ -101,6 +102,7 @@ export class MessageCollector {
 }
 
 export class HoonIMOContext {
+  constructor(client: HoonIMO, chatId: string);
   readonly chatId: string;
   sendMessage(text: string, options?: SendMessageOptions): Promise<unknown>;
   onMessage(handler: (message: IMOMessage) => void): () => void;
@@ -115,6 +117,7 @@ export class HoonIMO {
   on(event: string, listener: (...args: any[]) => void): this;
   once(event: string, listener: (...args: any[]) => void): this;
   off(event: string, listener: (...args: any[]) => void): this;
+  emit(event: string, ...args: any[]): boolean;
   onMessage(handler: (message: IMOMessage) => void): () => void;
   forChat(chatId: string): HoonIMOContext;
   createMessageCollector(options?: MessageCollectorOptions): MessageCollector;
@@ -144,6 +147,7 @@ export interface TessaAdapter {
     on(event: string, listener: (...args: any[]) => void): unknown;
     off(event: string, listener: (...args: any[]) => void): unknown;
     removeAllListeners(): unknown;
+    emit(event: string, ...args: any[]): boolean;
   };
   getCurrentUserID(): string;
   readonly currentUserID: string;
