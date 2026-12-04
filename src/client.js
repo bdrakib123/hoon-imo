@@ -302,6 +302,61 @@ class HoonIMO extends EventEmitter {
     });
   }
 
+  getCapabilities() {
+    const transport = this.transport || {};
+    return Object.freeze({
+      sendMessage: typeof transport.sendMessage === 'function',
+      attachments: typeof transport.sendMessage === 'function' &&
+        transport.capabilities?.attachments === true,
+      typing: typeof transport.sendTypingIndicator === 'function',
+      readReceipts: typeof transport.markAsRead === 'function',
+      reactions: typeof transport.setMessageReaction === 'function',
+      editMessage: typeof transport.editMessage === 'function',
+      unsendMessage: typeof transport.unsendMessage === 'function'
+    });
+  }
+
+  _callTransport(method, args, label) {
+    if (!this.ready) return Promise.reject(new Error('Client is not connected'));
+    if (!this.transport || typeof this.transport[method] !== 'function') {
+      return Promise.reject(new Error(`The configured transport does not support ${label}`));
+    }
+    return Promise.resolve().then(() => this.transport[method](...args));
+  }
+
+  sendTypingIndicator(chatId) {
+    if (typeof chatId !== 'string' || !chatId.trim()) {
+      return Promise.reject(new TypeError('chatId is required'));
+    }
+    return this._callTransport('sendTypingIndicator', [chatId], 'typing indicators');
+  }
+
+  markAsRead(chatId, messageId) {
+    if (typeof chatId !== 'string' || !chatId.trim()) return Promise.reject(new TypeError('chatId is required'));
+    if (typeof messageId !== 'string' || !messageId.trim()) return Promise.reject(new TypeError('messageId is required'));
+    return this._callTransport('markAsRead', [chatId, messageId], 'read receipts');
+  }
+
+  setMessageReaction(chatId, messageId, emoji) {
+    if (typeof chatId !== 'string' || !chatId.trim()) return Promise.reject(new TypeError('chatId is required'));
+    if (typeof messageId !== 'string' || !messageId.trim()) return Promise.reject(new TypeError('messageId is required'));
+    if (typeof emoji !== 'string' || !emoji.trim()) return Promise.reject(new TypeError('emoji is required'));
+    return this._callTransport('setMessageReaction', [chatId, messageId, emoji], 'message reactions');
+  }
+
+  editMessage(chatId, messageId, text) {
+    if (typeof chatId !== 'string' || !chatId.trim()) return Promise.reject(new TypeError('chatId is required'));
+    if (typeof messageId !== 'string' || !messageId.trim()) return Promise.reject(new TypeError('messageId is required'));
+    if (typeof text !== 'string' || !text.trim()) return Promise.reject(new TypeError('edited text is required'));
+    return this._callTransport('editMessage', [chatId, messageId, text], 'message editing');
+  }
+
+  unsendMessage(chatId, messageId) {
+    if (typeof chatId !== 'string' || !chatId.trim()) return Promise.reject(new TypeError('chatId is required'));
+    if (typeof messageId !== 'string' || !messageId.trim()) return Promise.reject(new TypeError('messageId is required'));
+    return this._callTransport('unsendMessage', [chatId, messageId], 'message removal');
+  }
+
   async sendMessage(to, text, options = {}) {
     if (!this.ready) throw new Error('Client is not connected');
     if (typeof to !== 'string' || !to.trim()) throw new TypeError('Recipient is required');
