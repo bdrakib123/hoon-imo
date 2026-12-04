@@ -9,10 +9,18 @@ class HoonIMO extends EventEmitter {
     super();
     this.options = options;
     this.transport = options.transport || null;
-    this.state = 'idle';
+    this.sessionStore = options.sessionStore || null;
+    if (this.sessionStore && (
+      typeof this.sessionStore.load !== 'function' ||
+      typeof this.sessionStore.save !== 'function'
+    )) {
+      throw new TypeError('sessionStore must implement load() and save(session)');
+    }
     this.session = options.session ? importSession(options.session) : {};
+    this.hasInitialSession = Boolean(options.session);
     this.connectPromise = null;
     this.disconnectPromise = null;
+    this.state = 'idle';
   }
 
   get ready() {
@@ -23,9 +31,22 @@ class HoonIMO extends EventEmitter {
     if (typeof handler !== 'function') {
       throw new TypeError('Message handler must be a function');
     }
-
     this.on('message', handler);
     return () => this.off('message', handler);
+  }
+
+  async _loadSession() {
+    if (!this.sessionStore || this.hasInitialSession) return;
+    const stored = await this.sessionStore.load();
+    if (stored !== null && stored !== undefined) {
+      this.session = importSession(stored);
+    }
+  }
+
+  async _saveSession() {
+    if (this.sessionStore) {
+      await this.sessionStore.save(exportSession(this.session));
+    }
   }
 
   async connect() {
@@ -43,6 +64,7 @@ class HoonIMO extends EventEmitter {
 
     this.connectPromise = (async () => {
       try {
+        await this._loadSession();
         await this.transport.connect({
           session: this.session,
           emit: (event, payload) => {
@@ -55,6 +77,7 @@ class HoonIMO extends EventEmitter {
             this.emit(message.chatType === 'group' ? 'group_message' : 'private_message', message);
           }
         });
+        await this._saveSession();
         this.state = 'ready';
         this.emit('state', this.state);
         this.emit('ready');
@@ -102,6 +125,8 @@ class HoonIMO extends EventEmitter {
       this.emit('state', this.state);
 
       try {
+        // Persist before closing so a storage failure does not silently lose state.
+        await this._saveSession();
         if (this.transport && typeof this.transport.disconnect === 'function') {
           await this.transport.disconnect();
         }
