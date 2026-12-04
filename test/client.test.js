@@ -37,6 +37,25 @@ test('delegates connection and message sending to configured transport', async (
   assert.equal(client.ready, false);
 });
 
+test('allows attachment-only outgoing messages for capable transports', async () => {
+  const sent = [];
+  const client = new HoonIMO({
+    transport: {
+      async connect() {},
+      async sendMessage(to, body, options) {
+        sent.push({ to, body, options });
+        return { id: 'media-1' };
+      }
+    }
+  });
+  await client.connect();
+  const attachments = [{ type: 'image', url: 'https://cdn.example/image.jpg' }];
+  await client.sendMessage('chat-1', '', { attachments });
+  assert.deepEqual(sent, [{ to: 'chat-1', body: '', options: { attachments } }]);
+  await assert.rejects(client.sendMessage('chat-1', ' ', {}), /text or at least one attachment/);
+  await assert.rejects(client.sendMessage('chat-1', '', { attachments: 'bad' }), /attachments must be an array/);
+});
+
 test('shares one in-flight connection across concurrent connect calls', async () => {
   let connectCalls = 0;
   let release;
