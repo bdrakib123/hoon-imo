@@ -16,10 +16,11 @@ Unofficial, experimental IMO client foundation for Node.js.
 - `onMessage(handler)` subscription helper with an unsubscribe function
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
+- Optional reply references and validated attachment metadata
 - Versioned session export/import helpers
 - Optional async session storage adapter (`load` / `save`)
 - Optional bounded reconnect manager with exponential backoff
-- Small FCA-compatible TESSA bridge for incoming events and outgoing text
+- Small FCA-compatible TESSA bridge for incoming events, replies and outgoing text/attachment references
 - IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
 
@@ -42,11 +43,11 @@ await client.connect();
 
 Canonical fields: `id`, `chatId`, `chatType` (`private` or `group`), `senderId`,
 `contentType` (`text`, `image`, `video`, `audio`, `file`, or `unknown`), optional
-`text`, and optional `timestamp`. See [docs/events.md](docs/events.md).
+`text`, `timestamp`, `replyTo`, and `attachments`. See [docs/events.md](docs/events.md).
 
 ## TESSA integration
 
-The package exports `makeTessaAdapter(client, { userId })` for TESSA's existing message dispatcher. It maps normalized incoming text messages to a small FCA-compatible event and sends outgoing text through the configured HoonIMO transport. See [docs/tessa-integration.md](docs/tessa-integration.md). Unsupported FCA features are not simulated.
+The package exports `makeTessaAdapter(client, { userId })` for TESSA's existing message dispatcher. It maps normalized incoming direct/group messages, reply references and attachment metadata to adapter events. Outgoing text and attachment references are passed to the configured transport. A transport must explicitly support attachments; this package does not upload or download media. See [docs/tessa-integration.md](docs/tessa-integration.md). Unsupported FCA features are not simulated.
 
 ## IMO integration status
 
@@ -57,12 +58,11 @@ No public official IMO bot API or documented third-party SDK was identified in t
 1. Identify a documented or explicitly authorized IMO integration method.
 2. Implement account login and session persistence through that method.
 3. Map verified direct and group messages to the canonical event contract.
-4. Add outbound messages, media, contacts, and safety limits.
+4. Add verified outbound media, contacts, and safety limits.
 5. Publish only after end-to-end tests against an authorized IMO test account.
 
 The `verifiedTransport` interface is not shipped. Never commit OTPs, passwords,
 device identifiers, or live session data.
-
 
 ## Reconnect handling
 
