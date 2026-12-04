@@ -2,6 +2,7 @@
 
 const { EventEmitter } = require('node:events');
 const { exportSession, importSession } = require('./session');
+const { normalizeMessage } = require('./message');
 
 class HoonIMO extends EventEmitter {
   constructor(options = {}) {
@@ -44,7 +45,15 @@ class HoonIMO extends EventEmitter {
       try {
         await this.transport.connect({
           session: this.session,
-          emit: (event, payload) => this.emit(event, payload)
+          emit: (event, payload) => {
+            if (event !== 'message') {
+              this.emit(event, payload);
+              return;
+            }
+            const message = normalizeMessage(payload);
+            this.emit('message', message);
+            this.emit(message.chatType === 'group' ? 'group_message' : 'private_message', message);
+          }
         });
         this.state = 'ready';
         this.emit('state', this.state);
@@ -52,7 +61,6 @@ class HoonIMO extends EventEmitter {
       } catch (error) {
         this.state = 'idle';
         this.emit('state', this.state);
-        // Preserve the original connection error even when no error listener is registered.
         if (this.listenerCount('error') > 0) this.emit('error', error);
         throw error;
       } finally {
