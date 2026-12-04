@@ -4,7 +4,9 @@ A small FCA-compatible bridge lets TESSA consume HoonIMO's transport-neutral eve
 
 ## Scope
 
-Supported: incoming canonical messages mapped to TESSA's `listenMqtt(callback)` event shape; outgoing text via `sendMessage(form, threadID, callback)`; listener teardown.
+Supported by the adapter contract: incoming canonical direct/group messages, reply references, attachment metadata, outgoing text, and forwarding opaque attachment references to a capable transport; listener teardown.
+
+The transport must explicitly implement attachment sending. HoonIMO passes the `attachments` array through in the send options; it does not upload files, interpret local paths, or fetch URLs. Attachment objects are transport-specific and must be supported by the configured transport.
 
 Not implemented: IMO login, OTP, device registration, network transport, media transfer, group administration, reactions, edits, unsend, typing, read receipts, or profile APIs. Unsupported FCA methods are not faked.
 
@@ -14,15 +16,17 @@ Not implemented: IMO login, OTP, device registration, network transport, media t
 const { HoonIMO, makeTessaAdapter } = require('@cexi/hoonimo');
 const imo = new HoonIMO({ transport: authorizedTransport });
 const api = makeTessaAdapter(imo, { userId: 'your-account-id' });
-api.listenMqtt((error, event) => {
+const listener = api.listenMqtt((error, event) => {
   if (error) return console.error(error);
-  // Forward this event to TESSA's existing message dispatcher.
-  console.log(event.threadID, event.senderID, event.body);
+  console.log(event.threadID, event.senderID, event.body, event.attachments);
 });
 await imo.connect();
-await api.sendMessage('Hello from TESSA', 'conversation-id');
+await api.sendMessage({ body: 'Replying', replyTo: 'message-id' }, 'conversation-id');
+await api.sendMessage({ attachments: [{ type: 'image', url: 'transport-specific-reference' }] }, 'conversation-id');
+listener.stop();
+await imo.disconnect();
 ```
 
 `userId` is optional and must come from a trusted, documented account identity source. It is not inferred. The returned listener's `stop()` method or `api.disconnectListener()` removes the subscription. Disconnect HoonIMO separately.
 
-This bridge is only an adapter contract. It does not connect to IMO or make existing media/group-management commands work.
+This bridge is only an adapter contract. It does not connect to IMO or guarantee that any transport supports media.
