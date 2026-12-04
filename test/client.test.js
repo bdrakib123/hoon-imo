@@ -322,6 +322,14 @@ test('manual disconnect cancels a pending reconnect', async () => {
   assert.equal(client.state, 'idle');
 });
 
+test('validates constructor and reconnect option types', () => {
+  assert.throws(() => new HoonIMO(null), /options must be an object/);
+  assert.throws(() => new HoonIMO([]), /options must be an object/);
+  assert.throws(() => new HoonIMO({ reconnect: 0 }), /reconnect must be true or an options object/);
+  assert.throws(() => new HoonIMO({ reconnect: '' }), /reconnect must be true or an options object/);
+  assert.doesNotThrow(() => new HoonIMO({ reconnect: false }));
+});
+
 test('validates reconnect configuration', () => {
   assert.throws(() => new HoonIMO({ reconnect: { maxAttempts: 0 } }), /maxAttempts/);
   assert.throws(() => new HoonIMO({ reconnect: { jitter: 2 } }), /jitter/);
