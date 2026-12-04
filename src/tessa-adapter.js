@@ -106,10 +106,15 @@ function makeTessaAdapter(client, options = {}) {
           throw new TypeError('TESSA replyTo must be a non-empty string');
         }
 
-        const raw = await client.sendMessage(threadID, body, {
-          replyTo: data.replyTo || null,
-          ...(attachments.length ? { attachments } : {})
-        });
+        const sendOptions = { ...data, replyTo: data.replyTo || null };
+        delete sendOptions.body;
+        delete sendOptions.text;
+        delete sendOptions.caption;
+        delete sendOptions.attachment;
+        if (attachments.length) sendOptions.attachments = attachments;
+        else delete sendOptions.attachments;
+
+        const raw = await client.sendMessage(threadID, body, sendOptions);
 
         const result = {
           messageID: raw && (raw.id || raw.messageId) || null,
