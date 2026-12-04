@@ -111,7 +111,6 @@ class HoonIMO extends EventEmitter {
       this.reconnectTimer = null;
       this._connect(true).catch(() => {});
     }, delay);
-    if (typeof this.reconnectTimer.unref === 'function') this.reconnectTimer.unref();
   }
 
   _handleTransportEvent(event, payload) {
