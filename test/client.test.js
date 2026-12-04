@@ -61,3 +61,40 @@ test('resets state and preserves the original error when connection fails', asyn
   assert.equal(client.state, 'idle');
   assert.equal(client.ready, false);
 });
+
+test('shares concurrent disconnect calls and blocks reconnect while disconnecting', async () => {
+  let disconnectCalls = 0;
+  let releaseDisconnect;
+  const client = new HoonIMO({ transport: {
+    async connect() {},
+    disconnect() {
+      disconnectCalls += 1;
+      return new Promise(resolve => { releaseDisconnect = resolve; });
+    }
+  } });
+
+  await client.connect();
+  const first = client.disconnect();
+  const second = client.disconnect();
+
+  assert.equal(disconnectCalls, 1);
+  assert.equal(client.state, 'disconnecting');
+  await assert.rejects(client.connect(), /Client is disconnecting/);
+
+  releaseDisconnect();
+  await Promise.all([first, second]);
+  assert.equal(client.state, 'idle');
+  assert.equal(client.ready, false);
+});
+
+test('keeps ready state when transport disconnect fails', async () => {
+  const failure = new Error('disconnect failed');
+  const client = new HoonIMO({ transport: {
+    async connect() {},
+    async disconnect() { throw failure; }
+  } });
+
+  await client.connect();
+  await assert.rejects(client.disconnect(), error => error === failure);
+  assert.equal(client.ready, true);
+});
