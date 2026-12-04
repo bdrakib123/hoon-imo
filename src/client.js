@@ -125,7 +125,9 @@ class HoonIMO extends EventEmitter {
     this.emit(event, payload);
     if ((event === 'close' || event === 'disconnect') && !this.manualDisconnect &&
         (this.ready || this.state === 'connecting' || this.state === 'reconnecting')) {
-      if (this.connectPromise) this.connectLossReason = payload || new Error('Transport closed while connecting');
+      if (this.state === 'connecting' || this.state === 'reconnecting') {
+        this.connectLossReason = payload || new Error('Transport closed while connecting');
+      }
       this.state = 'idle';
       this.emit('state', this.state);
       this.emit('connection_lost', payload);
