@@ -2,10 +2,9 @@
 
 Unofficial, experimental IMO client foundation for Node.js.
 
-> **Status: scaffolding only.** This package does not implement IMO authentication or
-> the network protocol. It provides a transport interface and a testable incoming-message
-> event contract, but no working IMO transport is bundled. It cannot yet log in to IMO,
-> receive real messages, or send messages by itself.
+> **Status: scaffolding only.** No IMO authentication or network transport is bundled.
+> The APIs below are transport-neutral and can currently be tested only with a local
+> test transport; they do not connect to IMO or receive real messages.
 
 ## Requirements
 
@@ -15,42 +14,39 @@ Unofficial, experimental IMO client foundation for Node.js.
 
 - EventEmitter-based client lifecycle
 - `onMessage(handler)` subscription helper with an unsubscribe function
+- Canonical message validation via `normalizeMessage(payload)`
+- Generic `message` plus `private_message` / `group_message` events
 - Versioned session export/import helpers
-- Transport boundary intended to keep protocol code separate from bot commands
-- Input validation for outbound text messages
+- Transport boundary separating protocol code from bot commands
 
-## Incoming message event
+## Message events
 
-A future verified transport can forward an incoming message through the client's
-`emit('message', payload)` callback. Consumers can subscribe with either
-`client.on('message', handler)` or the convenience method `client.onMessage(handler)`.
+A future documented or explicitly authorized transport maps source fields to the
+canonical shape and calls `emit('message', payload)`. The client validates and
+freezes the message, then emits `message` and one chat-specific event.
 
 ```js
 const { HoonIMO } = require('@cexi/hoonimo');
 
 const client = new HoonIMO({ transport: verifiedTransport });
-
-const unsubscribe = client.onMessage(message => {
-  console.log('Incoming message:', message);
-});
+client.onMessage(message => console.log(message));
+client.on('private_message', message => console.log('DM', message));
+client.on('group_message', message => console.log('Group', message));
 
 await client.connect();
-
-// Stop receiving callbacks in this handler when no longer needed:
-unsubscribe();
 ```
 
-The event payload is transport-defined for now; no IMO-specific field names or
-message format have been verified. See [docs/events.md](docs/events.md) for the
-proposed adapter contract.
+Canonical fields: `id`, `chatId`, `chatType` (`private` or `group`), `senderId`,
+`contentType` (`text`, `image`, `video`, `audio`, `file`, or `unknown`), optional
+`text`, and optional `timestamp`. See [docs/events.md](docs/events.md).
 
 ## Planned work
 
-1. Find a documented or explicitly authorized IMO integration method.
-2. Implement and test account login and session persistence through that method.
-3. Map incoming direct and group messages to the stable event contract.
+1. Identify a documented or explicitly authorized IMO integration method.
+2. Implement account login and session persistence through that method.
+3. Map verified direct and group messages to the canonical event contract.
 4. Add outbound messages, media, contacts, reconnect handling, and safety limits.
 5. Publish only after end-to-end tests against an authorized IMO test account.
 
-The `verifiedTransport` interface is intentionally not shipped yet. Never commit
-OTPs, passwords, device identifiers, or live session data.
+The `verifiedTransport` interface is not shipped. Never commit OTPs, passwords,
+device identifiers, or live session data.
