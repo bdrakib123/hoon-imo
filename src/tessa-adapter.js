@@ -47,6 +47,13 @@ function makeTessaAdapter(client, options = {}) {
     }
   }
 
+  function callChatAction(method, args, label) {
+    if (typeof client[method] !== 'function') {
+      return Promise.reject(new Error(`The configured HoonIMO client does not support ${label}`));
+    }
+    return Promise.resolve().then(() => client[method](...args));
+  }
+
   return {
     emitter,
     getCurrentUserID: () => ownUserId,
@@ -115,6 +122,35 @@ function makeTessaAdapter(client, options = {}) {
         notify(error);
         throw error;
       }
+    },
+    getCapabilities() {
+      const capabilities = typeof client.getCapabilities === 'function'
+        ? client.getCapabilities()
+        : {};
+      return Object.freeze({
+        sendMessage: typeof client.sendMessage === 'function',
+        attachments: capabilities.attachments === true,
+        typing: typeof client.sendTypingIndicator === 'function',
+        readReceipts: typeof client.markAsRead === 'function',
+        reactions: typeof client.setMessageReaction === 'function',
+        editMessage: typeof client.editMessage === 'function',
+        unsendMessage: typeof client.unsendMessage === 'function'
+      });
+    },
+    sendTypingIndicator(threadID) {
+      return callChatAction('sendTypingIndicator', [threadID], 'typing indicators');
+    },
+    markAsRead(threadID, messageID) {
+      return callChatAction('markAsRead', [threadID, messageID], 'read receipts');
+    },
+    setMessageReaction(threadID, messageID, emoji) {
+      return callChatAction('setMessageReaction', [threadID, messageID, emoji], 'message reactions');
+    },
+    editMessage(threadID, messageID, text) {
+      return callChatAction('editMessage', [threadID, messageID, text], 'message editing');
+    },
+    unsendMessage(threadID, messageID) {
+      return callChatAction('unsendMessage', [threadID, messageID], 'message removal');
     },
     disconnectListener() {
       stopActiveListener();
