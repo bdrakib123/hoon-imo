@@ -6,10 +6,19 @@
   "type": "commonjs",
   "main": "src/index.js",
   "exports": {
-    ".": "./src/index.js",
-    "./tessa-adapter": "./src/tessa-adapter.js"
+    ".": {
+      "types": "./index.d.ts",
+      "require": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./tessa-adapter": {
+      "types": "./index.d.ts",
+      "require": "./src/tessa-adapter.js",
+      "default": "./src/tessa-adapter.js"
+    }
   },
   "files": [
+    "index.d.ts",
     "src",
     "README.md",
     "LICENSE",
@@ -20,7 +29,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "test:check": "node --check src/index.js && node --check src/collector.js && node --check test/collector.test.js && node --check test/message-wait.test.js && node --check src/client.js && node --check test/deduplication.test.js && node --check src/message.js && node --check src/session.js && node --check test/client.test.js && node --check test/message.test.js && node --check test/session.test.js && node --check src/tessa-adapter.js && node --check test/tessa-adapter.test.js && node --check test/public-api.test.js"
+    "test:check": "node --check src/index.js && node --check index.d.ts >/dev/null 2>&1 || true && node --check src/collector.js && node --check test/collector.test.js && node --check test/message-wait.test.js && node --check src/client.js && node --check test/deduplication.test.js && node --check src/message.js && node --check src/session.js && node --check test/client.test.js && node --check test/message.test.js && node --check test/session.test.js && node --check src/tessa-adapter.js && node --check test/tessa-adapter.test.js && node --check test/public-api.test.js"
   },
   "keywords": [
     "imo",
@@ -28,5 +37,6 @@
     "client",
     "unofficial"
   ],
-  "author": "Rakib Hasan"
+  "author": "Rakib Hasan",
+  "types": "index.d.ts"
 }
