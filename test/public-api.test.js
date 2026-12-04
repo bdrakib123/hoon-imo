@@ -8,6 +8,7 @@ test('exports the documented public API from the package root', () => {
   for (const name of [
     'HoonIMO',
     'MessageCollector',
+    'HoonIMOContext',
     'makeTessaAdapter',
     'toTessaEvent',
     'normalizeMessage',
@@ -19,6 +20,7 @@ test('exports the documented public API from the package root', () => {
   }
   assert.equal(typeof api.HoonIMO, 'function');
   assert.equal(typeof api.MessageCollector, 'function');
+  assert.equal(typeof api.HoonIMOContext, 'function');
   assert.equal(typeof api.makeTessaAdapter, 'function');
   assert.equal(typeof api.normalizeMessage, 'function');
 });
