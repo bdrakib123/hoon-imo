@@ -5,7 +5,7 @@ const { exportSession, importSession } = require('./session');
 const { normalizeMessage } = require('./message');
 
 function normalizeReconnectOptions(value) {
-  if (!value) return null;
+  if (value === undefined || value === null || value === false) return null;
   const options = value === true ? {} : value;
   if (!options || typeof options !== 'object' || Array.isArray(options)) {
     throw new TypeError('reconnect must be true or an options object');
@@ -35,6 +35,9 @@ function normalizeReconnectOptions(value) {
 class HoonIMO extends EventEmitter {
   constructor(options = {}) {
     super();
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new TypeError('HoonIMO options must be an object');
+    }
     this.options = options;
     this.transport = options.transport || null;
     this.sessionStore = options.sessionStore || null;
