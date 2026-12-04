@@ -17,6 +17,7 @@ Unofficial, experimental IMO client foundation for Node.js.
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
 - Versioned session export/import helpers\n- Optional async session storage adapter (`load` / `save`)
+- Optional bounded reconnect manager with exponential backoff
 - Small FCA-compatible TESSA bridge for incoming events and outgoing text
 - IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
@@ -61,6 +62,36 @@ No public official IMO bot API or documented third-party SDK was identified in t
 The `verifiedTransport` interface is not shipped. Never commit OTPs, passwords,
 device identifiers, or live session data.
 
+
+## Reconnect handling
+
+Reconnect is opt-in. When a transport reports an unexpected `emit('close', reason)`
+or `emit('disconnect', reason)`, HoonIMO can retry `transport.connect()` with
+bounded exponential backoff. Manual `disconnect()` cancels pending retries.
+
+```js
+const client = new HoonIMO({
+  transport: verifiedTransport,
+  reconnect: {
+    maxAttempts: 5,
+    baseDelayMs: 1000,
+    maxDelayMs: 30000,
+    jitter: 0.2
+  }
+});
+
+client.on('connection_lost', reason => console.warn('Connection lost', reason));
+client.on('reconnecting', ({ attempt, delay }) => {
+  console.log(`Reconnect attempt ${attempt} in ${delay}ms`);
+});
+client.on('reconnected', () => console.log('Transport reconnected'));
+client.on('reconnect_failed', reason => console.error('Reconnect limit reached', reason));
+```
+
+The transport must emit `close` or `disconnect` through the callback supplied to
+`connect({ session, emit })`. Reconnect is disabled by default and does not implement
+or bypass IMO authentication. A transport must itself support reconnecting with the
+provided session.
 
 ## Session storage
 
