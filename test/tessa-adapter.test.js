@@ -129,6 +129,19 @@ test('invokes the callback once on transport errors', async () => {
 });
 
 
+test('invokes the callback once with the result after a successful send', async () => {
+  const api = makeTessaAdapter(makeClient());
+  let calls = 0;
+  const result = await api.sendMessage({ body: 'hello' }, 'chat-9', (error, value) => {
+    calls += 1;
+    assert.equal(error, null);
+    assert.equal(value.threadID, 'chat-9');
+    assert.equal(value.messageID, 'out-1');
+  });
+  assert.equal(result.messageID, 'out-1');
+  assert.equal(calls, 1);
+});
+
 test('invokes the callback for validation errors', async () => {
   const api = makeTessaAdapter(makeClient());
   let calls = 0;
