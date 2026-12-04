@@ -12,6 +12,20 @@ class HoonIMOContext {
     this.chatId = chatId.trim();
   }
 
+  getCapabilities() { return this.client.getCapabilities(); }
+
+  sendTypingIndicator() { return this.client.sendTypingIndicator(this.chatId); }
+
+  markAsRead(messageId) { return this.client.markAsRead(this.chatId, messageId); }
+
+  setMessageReaction(messageId, emoji) {
+    return this.client.setMessageReaction(this.chatId, messageId, emoji);
+  }
+
+  editMessage(messageId, text) { return this.client.editMessage(this.chatId, messageId, text); }
+
+  unsendMessage(messageId) { return this.client.unsendMessage(this.chatId, messageId); }
+
   sendMessage(text, options = {}) {
     return this.client.sendMessage(this.chatId, text, options);
   }
