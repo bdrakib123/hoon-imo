@@ -202,3 +202,20 @@ test('reports unsupported TESSA adapter actions without pretending they worked',
   assert.equal(api.getCapabilities().reactions, false);
   await assert.rejects(api.setMessageReaction('chat-1', 'msg-1', '👍'), /does not support/);
 });
+
+
+test('forwards client errors to the FCA-style listener callback and cleans up', () => {
+  const client = makeClient();
+  const errors = new EventEmitter();
+  client.on = errors.on.bind(errors);
+  client.off = errors.off.bind(errors);
+  const api = makeTessaAdapter(client);
+  const failure = new Error('transport disconnected');
+  const seen = [];
+  const listener = api.listenMqtt(error => seen.push(error));
+  errors.emit('error', failure);
+  assert.deepEqual(seen, [failure]);
+  listener.stop();
+  errors.emit('error', new Error('after stop'));
+  assert.deepEqual(seen, [failure]);
+});
