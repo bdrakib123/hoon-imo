@@ -14,6 +14,7 @@ Unofficial, experimental IMO client foundation for Node.js.
 
 - EventEmitter-based client lifecycle
 - `onMessage(handler)` subscription helper with an unsubscribe function
+- Per-conversation contexts via `forChat(chatId)`
 - Filtered `waitForMessage()` with timeout and AbortSignal support
 - `createMessageCollector()` with filters, maximum count, overall/idle timeouts, and cleanup
 - Canonical message validation via `normalizeMessage(payload)`
@@ -47,6 +48,24 @@ await client.connect();
 Canonical fields: `id`, `chatId`, `chatType` (`private` or `group`), `senderId`,
 `contentType` (`text`, `image`, `video`, `audio`, `file`, or `unknown`), optional
 `text`, `timestamp`, `replyTo`, and `attachments`. See [docs/events.md](docs/events.md).
+
+## Conversation contexts
+
+Bind a client to one conversation, like the thread context pattern used in the other
+Hoon packages. All subscriptions, waits, collectors and sends are scoped to that chat:
+
+```js
+const chat = client.forChat(threadId);
+chat.onMessage(message => console.log(message.text));
+await chat.sendMessage('Hello');
+const reply = await chat.waitForMessage({
+  filter: message => message.senderId === expectedUserId,
+  timeout: 30_000
+});
+```
+
+A context does not create a new connection or hold separate session state; it delegates
+to the parent client and only scopes operations by conversation ID.
 
 ## Waiting for messages and collecting events
 
