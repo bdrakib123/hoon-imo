@@ -97,6 +97,23 @@ test('sends TESSA text and reply reference through HoonIMO', async () => {
   assert.equal(client.sent[0].options.replyTo, 'parent-9');
 });
 
+test('preserves additional transport-specific send options', async () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client);
+  await api.sendMessage({
+    body: 'hello',
+    mentions: ['user-7'],
+    linkPreview: false,
+    metadata: { source: 'tessa' }
+  }, 'chat-9');
+  assert.deepEqual(client.sent[0].options, {
+    mentions: ['user-7'],
+    linkPreview: false,
+    metadata: { source: 'tessa' },
+    replyTo: null
+  });
+});
+
 test('forwards attachment-only and text-plus-attachment messages', async () => {
   const client = makeClient();
   const api = makeTessaAdapter(client);
