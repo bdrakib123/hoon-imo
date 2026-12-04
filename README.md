@@ -24,6 +24,7 @@ Unofficial, experimental IMO client foundation for Node.js.
 - Optional async session storage adapter (`load` / `save`)
 - Optional bounded reconnect manager with exponential backoff
 - Optional bounded incoming-message deduplication by conversation and message ID
+- Optional transport-delegated typing, read receipts, reactions, edit and unsend actions with capability detection
 - Small FCA-compatible TESSA bridge for incoming events, replies and outgoing text/attachment references
 - IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
@@ -93,6 +94,28 @@ collector.on('end', (messages, reason) => console.log('Collector ended:', reason
 ```
 
 Collector filters are synchronous. `end` receives a snapshot of collected messages and a reason (`limit`, `time`, `idle`, `stopped`, or `filter_error`). A thrown filter error is reported through `collector_error` and ends the collector.
+
+## Optional messaging actions
+
+A future transport can opt into additional actions by implementing methods such as
+`sendTypingIndicator`, `markAsRead`, `setMessageReaction`, `editMessage`, and
+`unsendMessage`. HoonIMO validates the inputs and delegates to those methods; it
+does not assume that IMO supports them.
+
+Check what the configured transport actually provides:
+
+```js
+console.log(client.getCapabilities());
+// { sendMessage, attachments, typing, readReceipts, reactions, editMessage, unsendMessage }
+
+const chat = client.forChat(chatId);
+if (chat.getCapabilities().reactions) {
+  await chat.setMessageReaction(messageId, '👍');
+}
+```
+
+Unsupported actions reject with a clear error. These are extension points only, not
+claims about available IMO features.
 
 ## TESSA integration
 
