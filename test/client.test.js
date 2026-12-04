@@ -219,6 +219,25 @@ test('does not connect when loading a stored session fails', async () => {
 });
 
 
+test('retries when the transport closes during the initial connection', async () => {
+  let connectCalls = 0;
+  const client = new HoonIMO({
+    reconnect: { maxAttempts: 2, baseDelayMs: 1, maxDelayMs: 1, jitter: 0 },
+    transport: {
+      async connect({ emit }) {
+        connectCalls += 1;
+        if (connectCalls === 1) emit('close', new Error('closed during handshake'));
+      }
+    }
+  });
+  const reconnected = new Promise(resolve => client.once('reconnected', resolve));
+  await assert.rejects(client.connect(), /closed during handshake/);
+  await reconnected;
+  assert.equal(connectCalls, 2);
+  assert.equal(client.ready, true);
+  await client.disconnect();
+});
+
 test('reconnects after an unexpected transport close', async () => {
   let emitFromTransport;
   let connectCalls = 0;
