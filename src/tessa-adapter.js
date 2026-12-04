@@ -3,14 +3,31 @@
 const { EventEmitter } = require('node:events');
 
 function toTessaEvent(message, ownUserId = '') {
-  return {
-    type: 'message', threadID: message.chatId, senderID: message.senderId,
-    userID: ownUserId || message.senderId, author: message.senderId,
-    body: message.text || '', messageID: message.id,
+  const event = {
+    type: 'message',
+    threadID: message.chatId,
+    senderID: message.senderId,
+    userID: ownUserId || message.senderId,
+    author: message.senderId,
+    body: message.text || '',
+    messageID: message.id,
     isGroup: message.chatType === 'group',
     timestamp: typeof message.timestamp === 'number' ? message.timestamp :
       message.timestamp ? Date.parse(message.timestamp) || 0 : Date.now()
   };
+
+  if (message.replyTo) event.replyTo = message.replyTo;
+  if (message.attachments) {
+    event.attachments = message.attachments.map(attachment => ({
+      type: attachment.type,
+      ...(attachment.id ? { ID: attachment.id } : {}),
+      ...(attachment.url ? { url: attachment.url } : {}),
+      ...(attachment.name ? { filename: attachment.name, name: attachment.name } : {}),
+      ...(attachment.mimeType ? { mimeType: attachment.mimeType } : {}),
+      ...(attachment.size !== undefined ? { size: attachment.size } : {})
+    }));
+  }
+  return event;
 }
 
 // Small FCA-compatible bridge; no IMO login or network protocol is implemented.
@@ -20,38 +37,80 @@ function makeTessaAdapter(client, options = {}) {
   }
   const emitter = new EventEmitter();
   const ownUserId = typeof options.userId === 'string' ? options.userId : '';
-  let unsubscribe = null;
+  let activeStop = null;
+
+  function stopActiveListener() {
+    if (activeStop) {
+      const stop = activeStop;
+      activeStop = null;
+      stop();
+    }
+  }
+
   return {
     emitter,
     getCurrentUserID: () => ownUserId,
     get currentUserID() { return ownUserId; },
     listenMqtt(callback) {
       if (typeof callback !== 'function') throw new TypeError('listenMqtt callback must be a function');
-      if (unsubscribe) throw new Error('TESSA adapter listener is already active');
-      unsubscribe = client.onMessage(message => {
+      if (activeStop) throw new Error('TESSA adapter listener is already active');
+
+      const unsubscribe = client.onMessage(message => {
         const event = toTessaEvent(message, ownUserId);
         emitter.emit('event', event);
         callback(null, event);
       });
-      return { stop: () => { if (unsubscribe) unsubscribe(); unsubscribe = null; } };
+      let stopped = false;
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        unsubscribe();
+        if (activeStop === stop) activeStop = null;
+      };
+      activeStop = stop;
+      return { stop };
     },
     async sendMessage(form, threadID, callback) {
       const data = typeof form === 'string' ? { body: form } : { ...(form || {}) };
-      const body = data.body ?? data.text ?? data.caption;
-      if (typeof body !== 'string' || !body.trim()) throw new TypeError('TESSA text message body is required');
+      const body = data.body ?? data.text ?? data.caption ?? '';
+      const attachments = data.attachments === undefined
+        ? (data.attachment === undefined ? [] : [data.attachment])
+        : data.attachments;
+
+      if (typeof body !== 'string') throw new TypeError('TESSA message body must be a string');
+      if (!Array.isArray(attachments)) throw new TypeError('TESSA attachments must be an array');
+      if (!body.trim() && attachments.length === 0) {
+        throw new TypeError('TESSA message needs text or at least one attachment');
+      }
+      if (typeof threadID !== 'string' || !threadID.trim()) {
+        throw new TypeError('TESSA threadID must be a non-empty string');
+      }
+      if (data.replyTo !== undefined &&
+          (typeof data.replyTo !== 'string' || !data.replyTo.trim())) {
+        throw new TypeError('TESSA replyTo must be a non-empty string');
+      }
+
+      let raw;
       try {
-        const raw = await client.sendMessage(String(threadID), body, { replyTo: data.replyTo || null });
-        const result = { messageID: raw && (raw.id || raw.messageId) || null, threadID: String(threadID), raw };
-        if (typeof callback === 'function') callback(null, result);
-        return result;
+        raw = await client.sendMessage(threadID, body, {
+          replyTo: data.replyTo || null,
+          ...(attachments.length ? { attachments } : {})
+        });
       } catch (error) {
         if (typeof callback === 'function') callback(error);
         throw error;
       }
+
+      const result = {
+        messageID: raw && (raw.id || raw.messageId) || null,
+        threadID,
+        raw
+      };
+      if (typeof callback === 'function') callback(null, result);
+      return result;
     },
     disconnectListener() {
-      if (unsubscribe) unsubscribe();
-      unsubscribe = null;
+      stopActiveListener();
       emitter.removeAllListeners();
     }
   };
