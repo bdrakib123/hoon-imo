@@ -86,3 +86,13 @@ test('validates collector options', () => {
   assert.throws(() => new MessageCollector(client, { time: -1 }), /time/);
   assert.throws(() => new MessageCollector(client, { filter: 'nope' }), /filter/);
 });
+
+test('stopping inside collect callback does not leave an idle timer', () => {
+  const client = makeClient();
+  const collector = new MessageCollector(client, { idle: 60000 });
+  collector.on('collect', () => collector.stop('handled'));
+  client.emitter.emit('message', message('hello'));
+  assert.equal(collector.ended, true);
+  assert.equal(collector._idleTimer, null);
+});
+
