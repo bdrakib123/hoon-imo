@@ -4,6 +4,7 @@ const { EventEmitter } = require('node:events');
 const { exportSession, importSession } = require('./session');
 const { normalizeMessage } = require('./message');
 const { MessageCollector } = require('./collector');
+const { HoonIMOContext } = require('./context');
 
 function normalizeDedupeOptions(value) {
   if (value === undefined || value === null || value === false) return null;
@@ -233,6 +234,10 @@ class HoonIMO extends EventEmitter {
     this.manualDisconnect = false;
     this._clearReconnectTimer();
     return this._connect(false);
+  }
+
+  forChat(chatId) {
+    return new HoonIMOContext(this, chatId);
   }
 
   createMessageCollector(options = {}) {
