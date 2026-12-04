@@ -145,7 +145,7 @@ class HoonIMO extends EventEmitter {
       const message = normalizeMessage(payload);
       if (this.dedupeOptions) {
         const now = Date.now();
-        const key = `${message.chatId}\\u0000${message.id}`;
+        const key = `${message.chatId}${String.fromCharCode(0)}${message.id}`;
         const seenAt = this.seenMessages.get(key);
         if (seenAt !== undefined && now - seenAt < this.dedupeOptions.ttlMs) {
           this.emit('duplicate_message', message);
@@ -157,7 +157,7 @@ class HoonIMO extends EventEmitter {
           this.seenMessages.delete(this.seenMessages.keys().next().value);
         }
         for (const [seenKey, timestamp] of this.seenMessages) {
-          if (now - timestamp <= this.dedupeOptions.ttlMs) break;
+          if (now - timestamp < this.dedupeOptions.ttlMs) break;
           this.seenMessages.delete(seenKey);
         }
       }
