@@ -219,3 +219,18 @@ test('forwards client errors to the FCA-style listener callback and cleans up', 
   errors.emit('error', new Error('after stop'));
   assert.deepEqual(seen, [failure]);
 });
+
+
+test('does not call the TESSA callback twice when the callback itself throws', () => {
+  const client = makeClient();
+  const api = makeTessaAdapter(client);
+  let calls = 0;
+  const failure = new Error('consumer callback failed');
+  api.listenMqtt(() => {
+    calls += 1;
+    throw failure;
+  });
+  assert.throws(() => client.emitter.emit('message', message), error => error === failure);
+  assert.equal(calls, 1);
+  api.disconnectListener();
+});
