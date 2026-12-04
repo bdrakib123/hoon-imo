@@ -129,3 +129,72 @@ test('rejects non-function message handlers', () => {
   const client = new HoonIMO();
   assert.throws(() => client.onMessage('not a function'), /Message handler must be a function/);
 });
+
+
+test('loads a stored session before connecting and saves the updated session', async () => {
+  const calls = [];
+  const store = {
+    async load() {
+      calls.push('load');
+      return { version: 1, createdAt: '2026-01-01T00:00:00.000Z', data: { account: 'test' } };
+    },
+    async save(session) {
+      calls.push(['save', session.data.account, session.version]);
+    }
+  };
+  const transport = {
+    async connect({ session }) {
+      calls.push(['connect', session.account]);
+      session.refreshMarker = 'updated';
+    },
+    async disconnect() { calls.push('disconnect'); }
+  };
+  const client = new HoonIMO({ transport, sessionStore: store });
+  await client.connect();
+  assert.deepEqual(calls.slice(0, 3), [
+    'load',
+    ['connect', 'test'],
+    ['save', 'test', 1]
+  ]);
+  await client.disconnect();
+  assert.deepEqual(calls.slice(3), [
+    ['save', 'test', 1],
+    'disconnect'
+  ]);
+  assert.equal(client.getSession().data.refreshMarker, 'updated');
+});
+
+test('explicit session takes precedence over the session store', async () => {
+  let loads = 0;
+  let connectedSession;
+  const client = new HoonIMO({
+    session: { version: 1, data: { source: 'explicit' } },
+    sessionStore: {
+      async load() { loads += 1; return { version: 1, data: { source: 'stored' } }; },
+      async save() {}
+    },
+    transport: { async connect({ session }) { connectedSession = session; } }
+  });
+  await client.connect();
+  assert.equal(loads, 0);
+  assert.equal(connectedSession.source, 'explicit');
+});
+
+test('validates the session store interface', () => {
+  assert.throws(
+    () => new HoonIMO({ sessionStore: { load() {} } }),
+    /sessionStore must implement load\(\) and save\(session\)/
+  );
+});
+
+test('does not connect when loading a stored session fails', async () => {
+  let connectCalls = 0;
+  const failure = new Error('storage unavailable');
+  const client = new HoonIMO({
+    sessionStore: { async load() { throw failure; }, async save() {} },
+    transport: { async connect() { connectCalls += 1; } }
+  });
+  await assert.rejects(client.connect(), error => error === failure);
+  assert.equal(connectCalls, 0);
+  assert.equal(client.state, 'idle');
+});
