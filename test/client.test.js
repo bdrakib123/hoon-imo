@@ -98,3 +98,47 @@ test('keeps ready state when transport disconnect fails', async () => {
   await assert.rejects(client.disconnect(), error => error === failure);
   assert.equal(client.ready, true);
 });
+
+test('delivers incoming message events to onMessage subscribers', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({ transport: {
+    async connect({ emit }) {
+      emitFromTransport = emit;
+    }
+  } });
+  const received = [];
+  client.onMessage(message => received.push(message));
+
+  await client.connect();
+  const incoming = {
+    id: 'incoming-1',
+    chatId: 'chat-1',
+    senderId: 'user-2',
+    text: 'Hello bot'
+  };
+  emitFromTransport('message', incoming);
+
+  assert.deepEqual(received, [incoming]);
+});
+
+test('onMessage returns an unsubscribe function', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({ transport: {
+    async connect({ emit }) {
+      emitFromTransport = emit;
+    }
+  } });
+  let calls = 0;
+  const unsubscribe = client.onMessage(() => { calls += 1; });
+
+  await client.connect();
+  unsubscribe();
+  emitFromTransport('message', { text: 'ignored after unsubscribe' });
+
+  assert.equal(calls, 0);
+});
+
+test('rejects non-function message handlers', () => {
+  const client = new HoonIMO();
+  assert.throws(() => client.onMessage('not a function'), /Message handler must be a function/);
+});
