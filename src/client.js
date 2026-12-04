@@ -10,6 +10,7 @@ class HoonIMO extends EventEmitter {
     this.transport = options.transport || null;
     this.state = 'idle';
     this.session = options.session ? importSession(options.session) : {};
+    this.connectPromise = null;
   }
 
   get ready() {
@@ -20,23 +21,33 @@ class HoonIMO extends EventEmitter {
     if (!this.transport || typeof this.transport.connect !== 'function') {
       throw new Error('IMO transport is not implemented yet; no login protocol is bundled.');
     }
-    if (this.state === 'connecting' || this.ready) return;
+    if (this.ready) return;
+    if (this.connectPromise) return this.connectPromise;
+
     this.state = 'connecting';
     this.emit('state', this.state);
-    try {
-      await this.transport.connect({
-        session: this.session,
-        emit: (event, payload) => this.emit(event, payload)
-      });
-      this.state = 'ready';
-      this.emit('state', this.state);
-      this.emit('ready');
-    } catch (error) {
-      this.state = 'idle';
-      this.emit('state', this.state);
-      this.emit('error', error);
-      throw error;
-    }
+
+    this.connectPromise = (async () => {
+      try {
+        await this.transport.connect({
+          session: this.session,
+          emit: (event, payload) => this.emit(event, payload)
+        });
+        this.state = 'ready';
+        this.emit('state', this.state);
+        this.emit('ready');
+      } catch (error) {
+        this.state = 'idle';
+        this.emit('state', this.state);
+        // Preserve the original connection error even when no error listener is registered.
+        if (this.listenerCount('error') > 0) this.emit('error', error);
+        throw error;
+      } finally {
+        this.connectPromise = null;
+      }
+    })();
+
+    return this.connectPromise;
   }
 
   async sendMessage(to, text, options = {}) {
@@ -54,6 +65,13 @@ class HoonIMO extends EventEmitter {
   }
 
   async disconnect() {
+    if (this.connectPromise) {
+      try {
+        await this.connectPromise;
+      } catch {
+        // A failed connection is already reset to idle.
+      }
+    }
     if (this.transport && typeof this.transport.disconnect === 'function') {
       await this.transport.disconnect();
     }
