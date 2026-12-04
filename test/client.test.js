@@ -283,6 +283,25 @@ test('stops reconnecting after the configured attempt limit', async () => {
   assert.equal(client.state, 'idle');
 });
 
+test('does not report reconnect failure after a manual disconnect', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({
+    reconnect: { maxAttempts: 1, baseDelayMs: 1, maxDelayMs: 1, jitter: 0 },
+    transport: {
+      async connect({ emit }) { emitFromTransport = emit; },
+      async disconnect() {}
+    }
+  });
+  let failedEvents = 0;
+  client.on('reconnect_failed', () => { failedEvents += 1; });
+  await client.connect();
+  emitFromTransport('close', new Error('network lost'));
+  await client.disconnect();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(failedEvents, 0);
+  assert.equal(client.state, 'idle');
+});
+
 test('manual disconnect cancels a pending reconnect', async () => {
   let emitFromTransport;
   let connectCalls = 0;
