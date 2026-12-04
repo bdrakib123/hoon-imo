@@ -152,3 +152,36 @@ test('invokes the callback for validation errors', async () => {
   assert.match(failure.message, /needs text or at least one attachment/);
   assert.equal(calls, 1);
 });
+
+
+test('exposes optional chat actions and capability detection through the TESSA adapter', async () => {
+  const calls = [];
+  const client = makeClient();
+  client.getCapabilities = () => ({ attachments: true });
+  client.sendTypingIndicator = async chatId => calls.push(['typing', chatId]);
+  client.markAsRead = async (chatId, messageId) => calls.push(['read', chatId, messageId]);
+  client.setMessageReaction = async (chatId, messageId, emoji) => calls.push(['reaction', chatId, messageId, emoji]);
+  client.editMessage = async (chatId, messageId, text) => calls.push(['edit', chatId, messageId, text]);
+  client.unsendMessage = async (chatId, messageId) => calls.push(['unsend', chatId, messageId]);
+  const api = makeTessaAdapter(client);
+  assert.deepEqual(api.getCapabilities(), {
+    sendMessage: true, attachments: true, typing: true, readReceipts: true,
+    reactions: true, editMessage: true, unsendMessage: true
+  });
+  await api.sendTypingIndicator('chat-1');
+  await api.markAsRead('chat-1', 'msg-1');
+  await api.setMessageReaction('chat-1', 'msg-2', '👍');
+  await api.editMessage('chat-1', 'msg-3', 'edited');
+  await api.unsendMessage('chat-1', 'msg-4');
+  assert.deepEqual(calls, [
+    ['typing', 'chat-1'], ['read', 'chat-1', 'msg-1'],
+    ['reaction', 'chat-1', 'msg-2', '👍'], ['edit', 'chat-1', 'msg-3', 'edited'],
+    ['unsend', 'chat-1', 'msg-4']
+  ]);
+});
+
+test('reports unsupported TESSA adapter actions without pretending they worked', async () => {
+  const api = makeTessaAdapter(makeClient());
+  assert.equal(api.getCapabilities().reactions, false);
+  await assert.rejects(api.setMessageReaction('chat-1', 'msg-1', '👍'), /does not support/);
+});
