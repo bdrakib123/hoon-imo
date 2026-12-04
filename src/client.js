@@ -142,6 +142,24 @@ class HoonIMO extends EventEmitter {
   _handleTransportEvent(event, payload) {
     if (event === 'message') {
       const message = normalizeMessage(payload);
+      if (this.dedupeOptions) {
+        const now = Date.now();
+        const key = `${message.chatId}\\u0000${message.id}`;
+        const seenAt = this.seenMessages.get(key);
+        if (seenAt !== undefined && now - seenAt < this.dedupeOptions.ttlMs) {
+          this.emit('duplicate_message', message);
+          return;
+        }
+        this.seenMessages.delete(key);
+        this.seenMessages.set(key, now);
+        while (this.seenMessages.size > this.dedupeOptions.maxSize) {
+          this.seenMessages.delete(this.seenMessages.keys().next().value);
+        }
+        for (const [seenKey, timestamp] of this.seenMessages) {
+          if (now - timestamp <= this.dedupeOptions.ttlMs) break;
+          this.seenMessages.delete(seenKey);
+        }
+      }
       this.emit('message', message);
       this.emit(message.chatType === 'group' ? 'group_message' : 'private_message', message);
       return;
