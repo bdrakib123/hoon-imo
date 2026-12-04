@@ -71,43 +71,50 @@ function makeTessaAdapter(client, options = {}) {
       return { stop };
     },
     async sendMessage(form, threadID, callback) {
-      const data = typeof form === 'string' ? { body: form } : { ...(form || {}) };
-      const body = data.body ?? data.text ?? data.caption ?? '';
-      const attachments = data.attachments === undefined
-        ? (data.attachment === undefined ? [] : [data.attachment])
-        : data.attachments;
+      let callbackCalled = false;
+      const notify = (error, result) => {
+        if (typeof callback === 'function' && !callbackCalled) {
+          callbackCalled = true;
+          callback(error, result);
+        }
+      };
 
-      if (typeof body !== 'string') throw new TypeError('TESSA message body must be a string');
-      if (!Array.isArray(attachments)) throw new TypeError('TESSA attachments must be an array');
-      if (!body.trim() && attachments.length === 0) {
-        throw new TypeError('TESSA message needs text or at least one attachment');
-      }
-      if (typeof threadID !== 'string' || !threadID.trim()) {
-        throw new TypeError('TESSA threadID must be a non-empty string');
-      }
-      if (data.replyTo !== undefined &&
-          (typeof data.replyTo !== 'string' || !data.replyTo.trim())) {
-        throw new TypeError('TESSA replyTo must be a non-empty string');
-      }
-
-      let raw;
       try {
-        raw = await client.sendMessage(threadID, body, {
+        const data = typeof form === 'string' ? { body: form } : { ...(form || {}) };
+        const body = data.body ?? data.text ?? data.caption ?? '';
+        const attachments = data.attachments === undefined
+          ? (data.attachment === undefined ? [] : [data.attachment])
+          : data.attachments;
+
+        if (typeof body !== 'string') throw new TypeError('TESSA message body must be a string');
+        if (!Array.isArray(attachments)) throw new TypeError('TESSA attachments must be an array');
+        if (!body.trim() && attachments.length === 0) {
+          throw new TypeError('TESSA message needs text or at least one attachment');
+        }
+        if (typeof threadID !== 'string' || !threadID.trim()) {
+          throw new TypeError('TESSA threadID must be a non-empty string');
+        }
+        if (data.replyTo !== undefined &&
+            (typeof data.replyTo !== 'string' || !data.replyTo.trim())) {
+          throw new TypeError('TESSA replyTo must be a non-empty string');
+        }
+
+        const raw = await client.sendMessage(threadID, body, {
           replyTo: data.replyTo || null,
           ...(attachments.length ? { attachments } : {})
         });
+
+        const result = {
+          messageID: raw && (raw.id || raw.messageId) || null,
+          threadID,
+          raw
+        };
+        notify(null, result);
+        return result;
       } catch (error) {
-        if (typeof callback === 'function') callback(error);
+        notify(error);
         throw error;
       }
-
-      const result = {
-        messageID: raw && (raw.id || raw.messageId) || null,
-        threadID,
-        raw
-      };
-      if (typeof callback === 'function') callback(null, result);
-      return result;
     },
     disconnectListener() {
       stopActiveListener();
