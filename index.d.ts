@@ -100,6 +100,15 @@ export class MessageCollector {
   stop(reason?: string): void;
 }
 
+export class HoonIMOContext {
+  readonly chatId: string;
+  sendMessage(text: string, options?: SendMessageOptions): Promise<unknown>;
+  onMessage(handler: (message: IMOMessage) => void): () => void;
+  waitForMessage(options?: WaitForMessageOptions): Promise<IMOMessage>;
+  forChat(chatId: string): HoonIMOContext;
+  createMessageCollector(options?: MessageCollectorOptions): MessageCollector;
+}
+
 export class HoonIMO {
   constructor(options?: HoonIMOOptions);
   readonly ready: boolean;
