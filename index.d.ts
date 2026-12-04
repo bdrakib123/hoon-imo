@@ -38,6 +38,12 @@ export interface HoonIMOTransport {
   connect(context: TransportContext): void | Promise<void>;
   sendMessage?(to: string, text: string, options?: SendMessageOptions): unknown | Promise<unknown>;
   disconnect?(): void | Promise<void>;
+  sendTypingIndicator?(chatId: string): unknown | Promise<unknown>;
+  markAsRead?(chatId: string, messageId: string): unknown | Promise<unknown>;
+  setMessageReaction?(chatId: string, messageId: string, emoji: string): unknown | Promise<unknown>;
+  editMessage?(chatId: string, messageId: string, text: string): unknown | Promise<unknown>;
+  unsendMessage?(chatId: string, messageId: string): unknown | Promise<unknown>;
+  capabilities?: { attachments?: boolean };
 }
 
 export interface SessionStore {
@@ -104,6 +110,12 @@ export class MessageCollector {
 export class HoonIMOContext {
   constructor(client: HoonIMO, chatId: string);
   readonly chatId: string;
+  getCapabilities(): Readonly<Record<string, boolean>>;
+  sendTypingIndicator(): Promise<unknown>;
+  markAsRead(messageId: string): Promise<unknown>;
+  setMessageReaction(messageId: string, emoji: string): Promise<unknown>;
+  editMessage(messageId: string, text: string): Promise<unknown>;
+  unsendMessage(messageId: string): Promise<unknown>;
   sendMessage(text: string, options?: SendMessageOptions): Promise<unknown>;
   onMessage(handler: (message: IMOMessage) => void): () => void;
   waitForMessage(options?: WaitForMessageOptions): Promise<IMOMessage>;
@@ -121,6 +133,12 @@ export class HoonIMO {
   onMessage(handler: (message: IMOMessage) => void): () => void;
   forChat(chatId: string): HoonIMOContext;
   createMessageCollector(options?: MessageCollectorOptions): MessageCollector;
+  getCapabilities(): Readonly<Record<string, boolean>>;
+  sendTypingIndicator(chatId: string): Promise<unknown>;
+  markAsRead(chatId: string, messageId: string): Promise<unknown>;
+  setMessageReaction(chatId: string, messageId: string, emoji: string): Promise<unknown>;
+  editMessage(chatId: string, messageId: string, text: string): Promise<unknown>;
+  unsendMessage(chatId: string, messageId: string): Promise<unknown>;
   waitForMessage(options?: WaitForMessageOptions): Promise<IMOMessage>;
   connect(): Promise<void>;
   sendMessage(to: string, text: string, options?: SendMessageOptions): Promise<unknown>;
