@@ -5,6 +5,25 @@ const { exportSession, importSession } = require('./session');
 const { normalizeMessage } = require('./message');
 const { MessageCollector } = require('./collector');
 
+function normalizeDedupeOptions(value) {
+  if (value === undefined || value === null || value === false) return null;
+  const options = value === true ? {} : value;
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('deduplicate must be true, false, or an options object');
+  }
+  const normalized = {
+    maxSize: options.maxSize ?? 5000,
+    ttlMs: options.ttlMs ?? 300000
+  };
+  if (!Number.isInteger(normalized.maxSize) || normalized.maxSize < 1) {
+    throw new RangeError('deduplicate.maxSize must be a positive integer');
+  }
+  if (!Number.isFinite(normalized.ttlMs) || normalized.ttlMs < 0) {
+    throw new RangeError('deduplicate.ttlMs must be a non-negative number');
+  }
+  return normalized;
+}
+
 function normalizeReconnectOptions(value) {
   if (value === undefined || value === null || value === false) return null;
   const options = value === true ? {} : value;
@@ -49,6 +68,8 @@ class HoonIMO extends EventEmitter {
       throw new TypeError('sessionStore must implement load() and save(session)');
     }
     this.reconnectOptions = normalizeReconnectOptions(options.reconnect);
+    this.dedupeOptions = normalizeDedupeOptions(options.deduplicate);
+    this.seenMessages = new Map();
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
     this.manualDisconnect = false;
@@ -320,4 +341,4 @@ class HoonIMO extends EventEmitter {
   }
 }
 
-module.exports = { HoonIMO };
+module.exports = { HoonIMO, normalizeDedupeOptions };
