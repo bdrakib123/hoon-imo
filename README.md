@@ -22,6 +22,7 @@ Unofficial, experimental IMO client foundation for Node.js.
 - Versioned session export/import helpers
 - Optional async session storage adapter (`load` / `save`)
 - Optional bounded reconnect manager with exponential backoff
+- Optional bounded incoming-message deduplication by conversation and message ID
 - Small FCA-compatible TESSA bridge for incoming events, replies and outgoing text/attachment references
 - IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
@@ -92,6 +93,25 @@ No public official IMO bot API or documented third-party SDK was identified in t
 
 The `verifiedTransport` interface is not shipped. Never commit OTPs, passwords,
 device identifiers, or live session data.
+
+## Incoming message deduplication
+
+Deduplication is opt-in. It suppresses repeated deliveries with the same message ID
+inside the same chat, which can happen when a transport reconnects and replays events:
+
+```js
+const client = new HoonIMO({
+  transport: verifiedTransport,
+  deduplicate: { maxSize: 5000, ttlMs: 5 * 60 * 1000 }
+});
+client.on('duplicate_message', message => {
+  console.log('Ignored repeated delivery:', message.id);
+});
+```
+
+Use `deduplicate: true` for the defaults, or `false` to disable it. The in-memory
+cache is bounded by `maxSize`; entries expire after `ttlMs`. It is not persisted
+between process restarts.
 
 ## Reconnect handling
 
