@@ -91,11 +91,11 @@ class HoonIMO extends EventEmitter {
 
   _scheduleReconnect(reason) {
     if (!this.reconnectOptions || this.manualDisconnect || this.reconnectTimer ||
-        this.connectPromise || this.disconnectPromise ||
-        this.reconnectAttempts >= this.reconnectOptions.maxAttempts) {
-      if (this.reconnectOptions && this.reconnectAttempts >= this.reconnectOptions.maxAttempts) {
-        this.emit('reconnect_failed', reason);
-      }
+        this.connectPromise || this.disconnectPromise) {
+      return;
+    }
+    if (this.reconnectAttempts >= this.reconnectOptions.maxAttempts) {
+      this.emit('reconnect_failed', reason);
       return;
     }
 
