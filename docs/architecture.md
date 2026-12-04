@@ -6,7 +6,7 @@ HoonIMO is split into a platform-neutral client API and a future IMO transport.
 
 - **Public client** (`src/client.js`): lifecycle, event emitter, validation, and transport delegation.
 - **Message normalizer** (`src/message.js`): validates the canonical message shape and emits a safe copy without unknown transport fields.
-- **Session helpers** (`src/session.js`): versioned serialization. Applications are responsible for encrypting session data at rest.\n- **Optional session store**: an application-provided async adapter with `load()` and `save(session)` methods. HoonIMO never writes session data to disk itself.
+- **Session helpers** (`src/session.js`): versioned serialization. Applications are responsible for encrypting session data at rest.\n- **Optional session store**: application-provided async `load()` and `save(session)` methods; the library does not write session files or encrypt secrets.\n- **Optional session store**: an application-provided async adapter with `load()` and `save(session)` methods. HoonIMO never writes session data to disk itself.
 - **IMO transport (not implemented)**: future authentication, connection, event parsing, message send/receive, and reconnect logic through a documented or explicitly authorized interface.
 - **TESSA adapter (separate project)**: maps canonical HoonIMO events and methods into TESSA's existing command/event contract. Bot commands must not depend on IMO protocol details.
 
