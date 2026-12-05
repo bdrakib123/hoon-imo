@@ -104,3 +104,18 @@ Do not share screenshots containing phone numbers, message content, or other peo
 - **Outbound reply:** unknown until an actual IMO notification exposes a supported direct-reply action.
 - **Full bot client:** not achieved. Notification access is not equivalent to IMO login, a session API, full message sync, group operations, media transfer, or a supported bot transport.
 - **Recommendation:** keep the repository for now and prototype only the generic Android notification companion after the device test confirms useful notification data. If no direct-reply action exists and full two-way messaging is required, this route will not meet the project's goal.
+
+
+## IMO Web QR browser prototype update (2026-12-05)
+
+The maintainer confirmed that manual QR login to IMO Web works and that the visible Web UI can send and receive messages.
+
+A small experimental helper, `launchIMOWebSession()`, has now been added. It launches the official IMO Web URL in a visible Chromium window using a persistent local Playwright profile. The user completes QR login manually. The helper intentionally does not inspect cookies, local storage, private network traffic, or hidden application state, and it does not automate messaging.
+
+This is a feasibility checkpoint, not a working IMO transport. Before any later UI automation is considered:
+- confirm the visible UI controls and accessibility semantics manually;
+- verify whether the intended automation is permitted under current IMO policies;
+- do not use hidden endpoints, private protocols, session extraction, or access-control bypasses;
+- keep the browser profile local and private.
+
+See [imo-web-browser-prototype.md](./imo-web-browser-prototype.md). A successful manual QR login is not proof of authorization for automation.
