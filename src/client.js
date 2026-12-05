@@ -373,6 +373,9 @@ class HoonIMO extends EventEmitter {
     if (typeof this.transport.sendMessage !== 'function') {
       throw new Error('The configured transport does not support sending messages');
     }
+    if (hasAttachments && this.transport.capabilities?.attachments !== true) {
+      throw new Error('The configured transport does not support attachments');
+    }
     const sendOptions = { ...options };
     if (attachments !== undefined) sendOptions.attachments = attachments;
     return this.transport.sendMessage(to, text, sendOptions);
