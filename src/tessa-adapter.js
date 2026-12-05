@@ -1,8 +1,10 @@
 'use strict';
 
 const { EventEmitter } = require('node:events');
+const { normalizeMessage } = require('./message');
 
 function toTessaEvent(message, ownUserId = '') {
+  message = normalizeMessage(message);
   const event = {
     type: 'message',
     threadID: message.chatId,
@@ -34,6 +36,9 @@ function toTessaEvent(message, ownUserId = '') {
 function makeTessaAdapter(client, options = {}) {
   if (!client || typeof client.onMessage !== 'function' || typeof client.sendMessage !== 'function') {
     throw new TypeError('A compatible HoonIMO client is required');
+  }
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new TypeError('TESSA adapter options must be an object');
   }
   const emitter = new EventEmitter();
   const ownUserId = typeof options.userId === 'string' ? options.userId : '';
@@ -143,7 +148,7 @@ function makeTessaAdapter(client, options = {}) {
     },
     getCapabilities() {
       const capabilities = typeof client.getCapabilities === 'function'
-        ? client.getCapabilities()
+        ? client.getCapabilities() || {}
         : {};
       return Object.freeze({
         sendMessage: typeof client.sendMessage === 'function',
