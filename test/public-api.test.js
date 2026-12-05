@@ -14,7 +14,9 @@ test('exports the documented public API from the package root', () => {
     'normalizeMessage',
     'SESSION_VERSION',
     'exportSession',
-    'importSession'
+    'importSession',
+    'IMO_WEB_URL',
+    'launchIMOWebSession'
   ]) {
     assert.ok(Object.hasOwn(api, name), `missing export: ${name}`);
   }
@@ -23,4 +25,6 @@ test('exports the documented public API from the package root', () => {
   assert.equal(typeof api.HoonIMOContext, 'function');
   assert.equal(typeof api.makeTessaAdapter, 'function');
   assert.equal(typeof api.normalizeMessage, 'function');
+  assert.equal(api.IMO_WEB_URL, 'https://web.imo.im/');
+  assert.equal(typeof api.launchIMOWebSession, 'function');
 });
