@@ -64,3 +64,43 @@ Research snapshot: 2026-12-05.
 ### Current verdict
 
 **No approved programmatic login route has been verified.** QR/phone-number login for a human using imo Web is confirmed, but that is not equivalent to a supported bot login. Do not claim that `@cexi/hoonimo` can log in or exchange live IMO messages.
+
+
+## Android companion feasibility check
+
+Research snapshot: 2026-12-05.
+
+A separate Android companion application may offer a limited, user-controlled integration without implementing IMO's private network protocol. This is an experiment, not a confirmed IMO integration.
+
+### Potential inbound path
+
+- Android provides `NotificationListenerService`, which a user can explicitly enable in system settings.
+- IMO's official notification help documents message notification and preview settings. If the user enables previews, a companion may be able to receive the notification text exposed by Android.
+- This is notification-level data only: it may be truncated, hidden by privacy settings, unavailable when notifications are disabled, or absent while the app is foregrounded. It is not a complete or reliable chat history API.
+- Treat notification contents as private data. Process locally by default, require explicit user consent before forwarding to another service, and never log message contents or OTPs.
+
+### Potential outbound path
+
+- Android supports direct-reply notification actions through `RemoteInput`, but this works only when the target app publishes a reply action in its notification.
+- No official IMO documentation found in this pass confirms that IMO message notifications expose such a reply action. This must be checked manually on the actual device and app version.
+- If IMO exposes no reply action, do not simulate taps, scrape UI, or use accessibility automation as a workaround. Outbound messaging remains unavailable through this companion approach.
+
+### Device test required
+
+On the maintainer's Redmi 10C / Android 13 / IMO 2026.11.1031:
+
+1. Enable IMO message notifications and preview in IMO settings.
+2. Receive a normal test message while IMO is in the background.
+3. Inspect the Android notification: does it expose sender and message preview?
+4. Expand the notification: is there a Reply action / text input?
+5. If present, manually test the Reply action in Android before considering a companion implementation.
+6. Repeat with screen locked and with IMO foregrounded to document limitations.
+
+Do not share screenshots containing phone numbers, message content, or other people's personal information. Do not grant notification access to an untrusted app.
+
+### Verdict
+
+- **Inbound notification bridge:** technically plausible, subject to on-device verification and user-granted notification access.
+- **Outbound reply:** unknown until an actual IMO notification exposes a supported direct-reply action.
+- **Full bot client:** not achieved. Notification access is not equivalent to IMO login, a session API, full message sync, group operations, media transfer, or a supported bot transport.
+- **Recommendation:** keep the repository for now and prototype only the generic Android notification companion after the device test confirms useful notification data. If no direct-reply action exists and full two-way messaging is required, this route will not meet the project's goal.
