@@ -11,6 +11,74 @@ function makeMessage(overrides = {}) {
   };
 }
 
+test('applies synchronous message middleware before dispatch', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({
+    transport: { async connect({ emit }) { emitFromTransport = emit; } }
+  });
+  const seen = [];
+  client.useMessageMiddleware(message => ({ ...message, text: message.text.toUpperCase() }));
+  client.onMessage(message => seen.push(message));
+  await client.connect();
+  emitFromTransport('message', makeMessage());
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].text, 'HELLO BOT');
+  assert.equal(Object.isFrozen(seen[0]), true);
+});
+
+test('allows middleware to drop a message without dispatching it', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({
+    transport: { async connect({ emit }) { emitFromTransport = emit; } }
+  });
+  let delivered = 0;
+  let dropped = 0;
+  client.useMessageMiddleware(() => null);
+  client.onMessage(() => { delivered += 1; });
+  client.on('message_dropped', () => { dropped += 1; });
+  await client.connect();
+  emitFromTransport('message', makeMessage());
+  assert.equal(delivered, 0);
+  assert.equal(dropped, 1);
+});
+
+test('reports middleware errors and skips only the affected message', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({
+    transport: { async connect({ emit }) { emitFromTransport = emit; } }
+  });
+  const failure = new Error('middleware failed');
+  const errors = [];
+  let delivered = 0;
+  client.useMessageMiddleware(() => { throw failure; });
+  client.on('middleware_error', error => errors.push(error));
+  client.onMessage(() => { delivered += 1; });
+  await client.connect();
+  emitFromTransport('message', makeMessage());
+  assert.deepEqual(errors, [failure]);
+  assert.equal(delivered, 0);
+});
+
+test('requires synchronous middleware and provides independent unsubscribe handles', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({
+    transport: { async connect({ emit }) { emitFromTransport = emit; } }
+  });
+  const middleware = message => message;
+  const removeFirst = client.useMessageMiddleware(middleware);
+  const removeSecond = client.useMessageMiddleware(middleware);
+  assert.equal(removeFirst(), true);
+  assert.equal(removeFirst(), false);
+  const errors = [];
+  client.useMessageMiddleware(async message => message);
+  client.on('middleware_error', error => errors.push(error));
+  await client.connect();
+  emitFromTransport('message', makeMessage());
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /must be synchronous/);
+  assert.equal(removeSecond(), true);
+});
+
 test('does not pretend to connect without a verified transport', async () => {
   const client = new HoonIMO();
   await assert.rejects(client.connect(), /IMO transport is not implemented yet/);
