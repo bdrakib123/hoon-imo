@@ -116,6 +116,14 @@ function makeTessaAdapter(client, options = {}) {
         if (!body.trim() && attachments.length === 0) {
           throw new TypeError('TESSA message needs text or at least one attachment');
         }
+        if (attachments.length) {
+          const capabilities = typeof client.getCapabilities === 'function'
+            ? client.getCapabilities() || {}
+            : {};
+          if (capabilities.attachments !== true) {
+            throw new Error('The configured HoonIMO client does not support attachments');
+          }
+        }
         if (typeof threadID !== 'string' || !threadID.trim()) {
           throw new TypeError('TESSA threadID must be a non-empty string');
         }
