@@ -88,4 +88,4 @@ function normalizeMessage(payload) {
   return Object.freeze(message);
 }
 
-module.exports = { normalizeMessage };
+module.exports = { normalizeMessage, normalizeAttachments };
