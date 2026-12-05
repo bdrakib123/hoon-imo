@@ -144,6 +144,40 @@ if (chat.getCapabilities().reactions) {
 Unsupported actions reject with a clear error. These are extension points only, not
 claims about available IMO features.
 
+## IMO Web manual QR session (experimental)
+
+A visible browser session can be opened for the user to scan IMO Web's QR code manually.
+This is only a browser bootstrap helper; it is **not** an IMO bot transport and does not
+read browser cookies, call private endpoints, or send/receive messages automatically.
+
+Install Playwright separately:
+
+```bash
+npm install playwright
+npx playwright install chromium
+```
+
+Then open a persistent local browser profile:
+
+```js
+const { launchIMOWebSession } = require('@cexi/hoonimo/imo-web-session');
+
+const session = await launchIMOWebSession({
+  userDataDir: './.local/imo-web-profile'
+});
+
+// Scan the QR code manually in the visible browser window.
+// Keep this profile private; it contains sensitive login state.
+// Close the browser when finished, but the profile is preserved.
+await session.close();
+```
+
+The profile directory should be excluded from Git and protected like a password.
+Do not upload it, copy it to a server, or share it. Use only a browser/UI workflow
+that is permitted by IMO's current terms. No DOM selectors for message sending or
+receiving are assumed: those must be verified from the visible UI first. This helper
+does not claim to provide a working IMO login API or message transport.
+
 ## TESSA integration
 
 The package exports `makeTessaAdapter(client, { userId })` for TESSA's existing message dispatcher. It maps normalized incoming direct/group messages, reply references and attachment metadata to adapter events. Outgoing text and attachment references are passed to the configured transport. A transport must explicitly support attachments; this package does not upload or download media. See [docs/tessa-integration.md](docs/tessa-integration.md). Unsupported FCA features are not simulated.
