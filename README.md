@@ -19,13 +19,13 @@ Unofficial, experimental IMO client foundation for Node.js.
 - `createMessageCollector()` with filters, maximum count, overall/idle timeouts, and cleanup
 - Canonical message validation via `normalizeMessage(payload)`
 - Generic `message` plus `private_message` / `group_message` events
-- Optional reply references and validated attachment metadata
+- Optional reply references and validated attachment metadata (HTTP(S)-only URLs)
 - Versioned session export/import helpers
 - Optional async session storage adapter (`load` / `save`)
 - Optional bounded reconnect manager with exponential backoff
 - Optional bounded incoming-message deduplication by conversation and message ID
 - Optional transport-delegated typing, read receipts, reactions, edit and unsend actions with capability detection
-- Small FCA-compatible TESSA bridge for incoming events, replies and outgoing text/attachment references
+- Small FCA-compatible TESSA bridge for incoming events, replies and outgoing text/attachment references (attachments require explicit transport capability)
 - IMO integration research and documented capability boundaries
 - Transport boundary separating protocol code from bot commands
 
