@@ -32,6 +32,21 @@ client.on('group_message', handler);
 
 Every valid incoming payload emits `message` and exactly one chat-specific event (`private_message` or `group_message`).
 
+## Incoming middleware
+
+The client can run synchronous middleware after canonical validation and before
+message events are dispatched. Middleware receives a frozen message and may return:
+
+- `undefined`: keep the current message
+- A canonical message object: validate and use it as the replacement
+- `null`: drop the message
+
+Register with `client.useMessageMiddleware(fn)`; the returned function removes that
+specific registration. Async middleware is rejected. Exceptions, invalid replacements,
+and async results emit `middleware_error(error, message)` and skip that delivery.
+Dropped messages emit `message_dropped(message)`. Middleware is application logic,
+not a protocol decoder; it must not infer undocumented IMO fields.
+
 ## Transport responsibility
 
 A future transport receives `emit(eventName, payload)` from `HoonIMO.connect()`. Once it has decoded a message using a documented or explicitly authorized integration, it can call `emit('message', canonicalPayload)`. Invalid payloads throw a validation error rather than emitting a partial or guessed event.
