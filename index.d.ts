@@ -23,6 +23,8 @@ export interface IMOMessage {
   attachments?: readonly Readonly<MessageAttachment>[];
 }
 
+export type MessageMiddleware = (message: Readonly<IMOMessage>) => IMOMessage | null | undefined;
+
 export interface SessionEnvelope<T extends Record<string, unknown> = Record<string, unknown>> {
   version: number;
   createdAt: string;
@@ -131,6 +133,7 @@ export class HoonIMO {
   off(event: string, listener: (...args: any[]) => void): this;
   emit(event: string, ...args: any[]): boolean;
   onMessage(handler: (message: IMOMessage) => void): () => void;
+  useMessageMiddleware(middleware: MessageMiddleware): () => boolean;
   forChat(chatId: string): HoonIMOContext;
   createMessageCollector(options?: MessageCollectorOptions): MessageCollector;
   getCapabilities(): Readonly<Record<string, boolean>>;
