@@ -54,6 +54,15 @@ test('allows attachment-only outgoing messages for capable transports', async ()
   assert.deepEqual(sent, [{ to: 'chat-1', body: '', options: { attachments } }]);
   await assert.rejects(client.sendMessage('chat-1', ' ', {}), /text or at least one attachment/);
   await assert.rejects(client.sendMessage('chat-1', '', { attachments: 'bad' }), /attachments must be an array/);
+  await assert.rejects(client.sendMessage('chat-1', 'hello', {
+    attachments: [{ type: 'image' }]
+  }), /must include id or url/);
+  await assert.rejects(client.sendMessage('chat-1', 'hello', {
+    attachments: [{ type: 'sticker', url: 'https://cdn.example/sticker.webp' }]
+  }), /unsupported type/);
+  await assert.rejects(client.sendMessage('chat-1', 'hello', {
+    attachments: [{ type: 'image', url: 'javascript:alert(1)' }]
+  }), /url/);
   await assert.rejects(client.sendMessage('chat-1', 'hello', null), /options must be an object/);
   await assert.rejects(client.sendMessage('chat-1', 'hello', []), /options must be an object/);
 });
