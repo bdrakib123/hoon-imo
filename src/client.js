@@ -71,6 +71,7 @@ class HoonIMO extends EventEmitter {
     this.reconnectOptions = normalizeReconnectOptions(options.reconnect);
     this.dedupeOptions = normalizeDedupeOptions(options.deduplicate);
     this.seenMessages = new Map();
+    this.messageMiddlewares = [];
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
     this.manualDisconnect = false;
@@ -92,6 +93,44 @@ class HoonIMO extends EventEmitter {
     }
     this.on('message', handler);
     return () => this.off('message', handler);
+  }
+
+  useMessageMiddleware(middleware) {
+    if (typeof middleware !== 'function') {
+      throw new TypeError('Message middleware must be a function');
+    }
+    this.messageMiddlewares.push(middleware);
+    let active = true;
+    return () => {
+      if (!active) return false;
+      active = false;
+      const index = this.messageMiddlewares.indexOf(middleware);
+      if (index === -1) return false;
+      this.messageMiddlewares.splice(index, 1);
+      return true;
+    };
+  }
+
+  _applyMessageMiddlewares(message) {
+    let current = message;
+    for (const middleware of [...this.messageMiddlewares]) {
+      try {
+        const result = middleware(current);
+        if (result && typeof result.then === 'function') {
+          Promise.resolve(result).catch(() => {});
+          throw new TypeError('Message middleware must be synchronous');
+        }
+        if (result === null) {
+          this.emit('message_dropped', current);
+          return null;
+        }
+        if (result !== undefined) current = normalizeMessage(result);
+      } catch (error) {
+        this.emit('middleware_error', error, current);
+        return null;
+      }
+    }
+    return current;
   }
 
   async _loadSession() {
@@ -142,7 +181,9 @@ class HoonIMO extends EventEmitter {
 
   _handleTransportEvent(event, payload) {
     if (event === 'message') {
-      const message = normalizeMessage(payload);
+      const normalized = normalizeMessage(payload);
+      const message = this._applyMessageMiddlewares(normalized);
+      if (!message) return;
       if (this.dedupeOptions) {
         const now = Date.now();
         const key = `${message.chatId}${String.fromCharCode(0)}${message.id}`;
