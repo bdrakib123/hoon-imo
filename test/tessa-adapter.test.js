@@ -10,6 +10,7 @@ function makeClient() {
   return {
     emitter,
     sent,
+    getCapabilities() { return { attachments: true }; },
     onMessage(fn) {
       emitter.on('message', fn);
       return () => emitter.off('message', fn);
@@ -132,6 +133,16 @@ test('forwards attachment-only and text-plus-attachment messages', async () => {
   assert.equal(client.sent[0].text, '');
   assert.deepEqual(client.sent[0].options.attachments, [attachment]);
   assert.equal(client.sent[1].text, 'caption');
+});
+
+test('rejects TESSA attachments when the client does not advertise support', async () => {
+  const client = makeClient();
+  client.getCapabilities = () => ({ attachments: false });
+  const api = makeTessaAdapter(client);
+  await assert.rejects(
+    api.sendMessage({ attachments: [{ type: 'image', id: 'asset-1' }] }, 'chat-9'),
+    /client does not support attachments/
+  );
 });
 
 test('rejects empty messages, invalid attachments and missing thread IDs', async () => {
