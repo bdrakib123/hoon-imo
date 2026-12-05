@@ -16,7 +16,7 @@ A verified transport must map only documented or explicitly authorized source fi
 - `replyTo`: optional parent message identifier string
 - `attachments`: optional array of attachment metadata objects
 
-Each attachment has a `type` (`image`, `video`, `audio`, or `file`) and at least one of `id` or `url`. Optional fields are `name`, `mimeType`, and non-negative `size`. These are metadata references only; the package does not download, upload, or resolve media.
+Each attachment has a `type` (`image`, `video`, `audio`, or `file`) and at least one of `id` or `url`. When supplied, `url` must be a valid HTTP(S) URL; non-network schemes such as `javascript:` and `file:` are rejected. Optional fields are `name`, `mimeType`, and non-negative `size`. These are metadata references only; the package does not download, upload, or resolve media. Outgoing attachment metadata is validated by the same rules before it reaches the transport.
 
 `normalizeMessage(payload)` validates, copies, and freezes this shape, including each attachment. Unrecognized transport fields are intentionally not copied. It does not guess aliases or derive values from undocumented protocol data.
 
