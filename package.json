@@ -15,6 +15,11 @@
       "types": "./index.d.ts",
       "require": "./src/tessa-adapter.js",
       "default": "./src/tessa-adapter.js"
+    },
+    "./imo-web-session": {
+      "types": "./index.d.ts",
+      "require": "./src/imo-web-session.js",
+      "default": "./src/imo-web-session.js"
     }
   },
   "files": [
@@ -29,7 +34,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "test:check": "node --check src/index.js && node --check src/collector.js && node --check src/context.js && node --check test/context.test.js && node --check test/collector.test.js && node --check test/message-wait.test.js && node --check src/client.js && node --check test/transport-actions.test.js && node --check test/deduplication.test.js && node --check src/message.js && node --check src/session.js && node --check test/client.test.js && node --check test/message.test.js && node --check test/session.test.js && node --check src/tessa-adapter.js && node --check test/tessa-adapter.test.js && node --check test/public-api.test.js"
+    "test:check": "node --check src/index.js && node --check src/collector.js && node --check src/context.js && node --check test/context.test.js && node --check test/collector.test.js && node --check test/message-wait.test.js && node --check src/client.js && node --check test/transport-actions.test.js && node --check test/deduplication.test.js && node --check src/message.js && node --check src/session.js && node --check test/client.test.js && node --check test/message.test.js && node --check test/session.test.js && node --check src/tessa-adapter.js && node --check test/tessa-adapter.test.js && node --check test/public-api.test.js && node --check src/imo-web-session.js && node --check test/imo-web-session.test.js"
   },
   "keywords": [
     "imo",
