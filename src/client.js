@@ -2,7 +2,7 @@
 
 const { EventEmitter } = require('node:events');
 const { exportSession, importSession } = require('./session');
-const { normalizeMessage } = require('./message');
+const { normalizeMessage, normalizeAttachments } = require('./message');
 const { MessageCollector } = require('./collector');
 const { HoonIMOContext } = require('./context');
 
@@ -363,17 +363,19 @@ class HoonIMO extends EventEmitter {
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
       throw new TypeError('Message options must be an object');
     }
-    const hasAttachments = options && Array.isArray(options.attachments) && options.attachments.length > 0;
-    if (options && options.attachments !== undefined && !Array.isArray(options.attachments)) {
-      throw new TypeError('Message attachments must be an array');
-    }
+    const attachments = options.attachments === undefined
+      ? undefined
+      : normalizeAttachments(options.attachments);
+    const hasAttachments = Boolean(attachments && attachments.length);
     if (typeof text !== 'string' || (!text.trim() && !hasAttachments)) {
       throw new TypeError('Message text or at least one attachment is required');
     }
     if (typeof this.transport.sendMessage !== 'function') {
       throw new Error('The configured transport does not support sending messages');
     }
-    return this.transport.sendMessage(to, text, options);
+    const sendOptions = { ...options };
+    if (attachments !== undefined) sendOptions.attachments = attachments;
+    return this.transport.sendMessage(to, text, sendOptions);
   }
 
   getSession() {
