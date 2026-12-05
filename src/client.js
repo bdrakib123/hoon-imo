@@ -99,12 +99,13 @@ class HoonIMO extends EventEmitter {
     if (typeof middleware !== 'function') {
       throw new TypeError('Message middleware must be a function');
     }
-    this.messageMiddlewares.push(middleware);
+    const entry = { middleware };
+    this.messageMiddlewares.push(entry);
     let active = true;
     return () => {
       if (!active) return false;
       active = false;
-      const index = this.messageMiddlewares.indexOf(middleware);
+      const index = this.messageMiddlewares.indexOf(entry);
       if (index === -1) return false;
       this.messageMiddlewares.splice(index, 1);
       return true;
@@ -113,9 +114,10 @@ class HoonIMO extends EventEmitter {
 
   _applyMessageMiddlewares(message) {
     let current = message;
-    for (const middleware of [...this.messageMiddlewares]) {
+    for (const entry of [...this.messageMiddlewares]) {
+      if (!this.messageMiddlewares.includes(entry)) continue;
       try {
-        const result = middleware(current);
+        const result = entry.middleware(current);
         if (result && typeof result.then === 'function') {
           Promise.resolve(result).catch(() => {});
           throw new TypeError('Message middleware must be synchronous');
