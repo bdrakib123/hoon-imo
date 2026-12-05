@@ -6,7 +6,7 @@ A small FCA-compatible bridge lets TESSA consume HoonIMO's transport-neutral eve
 
 Supported by the adapter contract: incoming canonical direct/group messages, reply references, attachment metadata, outgoing text, forwarding opaque attachment references to a capable transport, listener teardown, and optional transport-delegated chat actions.
 
-The transport must explicitly implement attachment sending. HoonIMO passes the `attachments` array through in the send options; it does not upload files, interpret local paths, or fetch URLs. Attachment objects are transport-specific and must be supported by the configured transport.
+The transport must explicitly implement attachment sending. HoonIMO validates attachment metadata and passes the `attachments` array through in the send options; it does not upload files, interpret local paths, or fetch URLs. An attachment must include a supported type and an `id` or valid HTTP(S) `url`.
 
 Not implemented by the package itself: IMO login, OTP, device registration, network transport, media transfer, group administration, or profile APIs. Typing, read receipts, reactions, edits and unsend are exposed only as optional transport hooks; they work only when the configured transport implements them. Unsupported methods reject clearly and are not faked.
 
@@ -22,7 +22,7 @@ const listener = api.listenMqtt((error, event) => {
 });
 await imo.connect();
 await api.sendMessage({ body: 'Replying', replyTo: 'message-id' }, 'conversation-id');
-await api.sendMessage({ attachments: [{ type: 'image', url: 'transport-specific-reference' }] }, 'conversation-id');
+await api.sendMessage({ attachments: [{ type: 'image', id: 'transport-specific-asset-id' }] }, 'conversation-id');
 if (api.getCapabilities().reactions) {
   await api.setMessageReaction('conversation-id', 'message-id', '👍');
 }
