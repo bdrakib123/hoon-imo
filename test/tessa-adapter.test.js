@@ -42,6 +42,15 @@ test('maps group message, reply reference and media metadata to TESSA event', ()
   });
 });
 
+test('validates exported TESSA event input with the canonical message contract', () => {
+  assert.throws(() => toTessaEvent({ id: 'missing-fields' }), /chatType/);
+});
+
+test('rejects invalid adapter options', () => {
+  assert.throws(() => makeTessaAdapter(makeClient(), null), /options must be an object/);
+  assert.throws(() => makeTessaAdapter(makeClient(), []), /options must be an object/);
+});
+
 test('maps private messages without marking them as groups', () => {
   const event = toTessaEvent({ ...message, chatType: 'private', chatId: 'dm-1', attachments: undefined });
   assert.equal(event.threadID, 'dm-1');
@@ -195,6 +204,16 @@ test('exposes optional chat actions and capability detection through the TESSA a
     ['reaction', 'chat-1', 'msg-2', '👍'], ['edit', 'chat-1', 'msg-3', 'edited'],
     ['unsend', 'chat-1', 'msg-4']
   ]);
+});
+
+test('handles a compatible client returning no capability metadata', () => {
+  const client = makeClient();
+  client.getCapabilities = () => null;
+  const api = makeTessaAdapter(client);
+  assert.deepEqual(api.getCapabilities(), {
+    sendMessage: true, attachments: false, typing: false, readReceipts: false,
+    reactions: false, editMessage: false, unsendMessage: false
+  });
 });
 
 test('reports unsupported TESSA adapter actions without pretending they worked', async () => {
