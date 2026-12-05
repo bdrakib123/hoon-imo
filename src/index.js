@@ -6,6 +6,7 @@ const { HoonIMOContext } = require('./context');
 const { normalizeMessage } = require('./message');
 const { SESSION_VERSION, exportSession, importSession } = require('./session');
 const { makeTessaAdapter, toTessaEvent } = require('./tessa-adapter');
+const { IMO_WEB_URL, launchIMOWebSession } = require('./imo-web-session');
 
 module.exports = {
   HoonIMO,
@@ -16,5 +17,7 @@ module.exports = {
   normalizeMessage,
   SESSION_VERSION,
   exportSession,
-  importSession
+  importSession,
+  IMO_WEB_URL,
+  launchIMOWebSession
 };
