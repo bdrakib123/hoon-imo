@@ -26,7 +26,16 @@ function normalizeAttachments(value) {
 
     const attachment = { type };
     if (item.id !== undefined) attachment.id = requiredString(item.id, `attachments[${index}].id`);
-    if (item.url !== undefined) attachment.url = requiredString(item.url, `attachments[${index}].url`);
+    if (item.url !== undefined) {
+      const url = requiredString(item.url, `attachments[${index}].url`);
+      let parsedUrl;
+      try { parsedUrl = new URL(url); }
+      catch { throw new TypeError(`Message attachment ${index} url must be a valid HTTP(S) URL`); }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        throw new TypeError(`Message attachment ${index} url must be a valid HTTP(S) URL`);
+      }
+      attachment.url = url;
+    }
     if (!attachment.id && !attachment.url) {
       throw new TypeError(`Message attachment ${index} must include id or url`);
     }
