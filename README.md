@@ -50,6 +50,33 @@ Canonical fields: `id`, `chatId`, `chatType` (`private` or `group`), `senderId`,
 `contentType` (`text`, `image`, `video`, `audio`, `file`, or `unknown`), optional
 `text`, `timestamp`, `replyTo`, and `attachments`. See [docs/events.md](docs/events.md).
 
+## Incoming message middleware
+
+Register synchronous middleware before connecting to validate, transform, or filter
+canonical incoming messages:
+
+```js
+const removeLogger = client.useMessageMiddleware(message => {
+  console.log('Incoming:', message.chatType, message.text);
+  return undefined; // keep the message unchanged
+});
+
+client.useMessageMiddleware(message => {
+  if (message.text?.startsWith('!internal ')) return null; // drop it
+  return message;
+});
+
+// Later:
+removeLogger();
+```
+
+Middleware receives a frozen, normalized message. Return `undefined` to keep it,
+a replacement canonical message to transform it, or `null` to drop it. Middleware
+must be synchronous. Failures and async middleware are reported through
+`middleware_error(error, message)` and the affected message is not dispatched.
+Dropped messages emit `message_dropped(message)`. Each registration has its own
+unsubscribe function.
+
 ## Conversation contexts
 
 Bind a client to one conversation, like the thread context pattern used in the other
