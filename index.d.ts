@@ -189,3 +189,49 @@ export function normalizeMessage(payload: unknown): Readonly<IMOMessage>;
 export const SESSION_VERSION: number;
 export function exportSession<T extends Record<string, unknown>>(data?: T): SessionEnvelope<T>;
 export function importSession<T extends Record<string, unknown>>(session: SessionEnvelope<T>): T;
+
+
+export const IMO_WEB_URL: 'https://web.imo.im/';
+
+export interface IMOWebSessionOptions {
+  /** Persistent local browser profile directory. Contains sensitive login state. */
+  userDataDir: string;
+  /** Playwright module injection, primarily useful for tests or custom installations. */
+  playwright?: {
+    chromium: {
+      launchPersistentContext(userDataDir: string, options: Record<string, unknown>): Promise<{
+        pages(): Array<{
+          goto(url: string, options?: Record<string, unknown>): Promise<unknown>;
+          waitForSelector(selector: string, options?: Record<string, unknown>): Promise<unknown>;
+        }>;
+        newPage(): Promise<{
+          goto(url: string, options?: Record<string, unknown>): Promise<unknown>;
+          waitForSelector(selector: string, options?: Record<string, unknown>): Promise<unknown>;
+        }>;
+        close(): Promise<void>;
+      }>;
+    };
+  };
+  /** Browser launch options. The launcher always forces headless:false. */
+  launchOptions?: Record<string, unknown>;
+  headless?: false;
+}
+
+export interface IMOWebSession {
+  /** Visible Playwright page; login is completed manually by scanning IMO's QR code. */
+  page: {
+    goto(url: string, options?: Record<string, unknown>): Promise<unknown>;
+    waitForSelector(selector: string, options?: Record<string, unknown>): Promise<unknown>;
+  };
+  context: unknown;
+  /** Waits for a selector that the maintainer has manually verified on the logged-in UI. */
+  waitForLogin(selector: string, options?: { timeout?: number }): Promise<unknown>;
+  /** Closes the browser but intentionally preserves the persistent profile. */
+  close(): Promise<void>;
+}
+
+/**
+ * Opens IMO Web in a visible persistent Chromium profile for manual QR login.
+ * This is a browser bootstrap helper only; it does not automate messages or access private APIs.
+ */
+export function launchIMOWebSession(options: IMOWebSessionOptions): Promise<IMOWebSession>;
