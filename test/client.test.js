@@ -41,6 +41,7 @@ test('allows attachment-only outgoing messages for capable transports', async ()
   const sent = [];
   const client = new HoonIMO({
     transport: {
+      capabilities: { attachments: true },
       async connect() {},
       async sendMessage(to, body, options) {
         sent.push({ to, body, options });
@@ -65,6 +66,22 @@ test('allows attachment-only outgoing messages for capable transports', async ()
   }), /url/);
   await assert.rejects(client.sendMessage('chat-1', 'hello', null), /options must be an object/);
   await assert.rejects(client.sendMessage('chat-1', 'hello', []), /options must be an object/);
+});
+
+test('rejects attachments unless the transport explicitly advertises support', async () => {
+  const client = new HoonIMO({
+    transport: {
+      async connect() {},
+      async sendMessage() { throw new Error('must not be called'); }
+    }
+  });
+  await client.connect();
+  await assert.rejects(
+    client.sendMessage('chat-1', '', {
+      attachments: [{ type: 'image', id: 'asset-1' }]
+    }),
+    /transport does not support attachments/
+  );
 });
 
 test('shares one in-flight connection across concurrent connect calls', async () => {
