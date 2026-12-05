@@ -26,6 +26,30 @@ test('applies synchronous message middleware before dispatch', async () => {
   assert.equal(Object.isFrozen(seen[0]), true);
 });
 
+test('runs middleware in registration order and validates replacement messages', async () => {
+  let emitFromTransport;
+  const client = new HoonIMO({
+    transport: { async connect({ emit }) { emitFromTransport = emit; } }
+  });
+  const order = [];
+  const errors = [];
+  client.useMessageMiddleware(message => {
+    order.push('first');
+    return { ...message, text: 'updated' };
+  });
+  client.useMessageMiddleware(message => {
+    order.push('second');
+    return { ...message, senderId: 'verified-sender' };
+  });
+  client.useMessageMiddleware(() => ({ id: 'invalid' }));
+  client.on('middleware_error', error => errors.push(error));
+  await client.connect();
+  emitFromTransport('message', makeMessage());
+  assert.deepEqual(order, ['first', 'second']);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /chatType/);
+});
+
 test('allows middleware to drop a message without dispatching it', async () => {
   let emitFromTransport;
   const client = new HoonIMO({
